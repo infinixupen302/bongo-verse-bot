@@ -692,10 +692,10 @@ async def cleanup(
 
 
 # ============================================================
-# MAIN
+# APPLICATION BUILDER
 # ============================================================
 
-def main():
+def build_application():
 
     application = (
         Application.builder()
@@ -760,11 +760,18 @@ def main():
         )
     )
 
-    # --------------------------------------------------------
-    # START BOT
-    # --------------------------------------------------------
+    return application
 
-    print("Bongo Verse Premium Bot started...")
+
+# ============================================================
+# MAIN - LOCAL POLLING MODE
+# ============================================================
+
+def main():
+
+    application = build_application()
+
+    print("Bongo Verse Premium Bot started in polling mode...")
 
     application.run_polling()
 
