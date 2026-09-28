@@ -1,8 +1,12 @@
+import asyncio
 import hashlib
 import hmac
 import json
+import os
 
-from telegram.request import HTTPXRequest
+from contextlib import asynccontextmanager
+
+from telegram import Update
 from datetime import datetime, timezone, timedelta
 
 from fastapi import (
@@ -10,8 +14,6 @@ from fastapi import (
     Request,
     HTTPException,
 )
-
-from telegram import Bot
 
 from .config import (
     RAZORPAY_WEBHOOK_SECRET,
@@ -27,8 +29,48 @@ from .sheets import (
     update_expired_user,
 )
 
+from .bot import build_application
 
-app = FastAPI()
+
+TELEGRAM_WEBHOOK_URL = os.getenv(
+    "TELEGRAM_WEBHOOK_URL",
+    "https://bongo-verse-bot.onrender.com/telegram/webhook",
+)
+
+TELEGRAM_WEBHOOK_SECRET = os.getenv(
+    "TELEGRAM_WEBHOOK_SECRET",
+    "",
+)
+
+
+telegram_application = build_application()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+
+    await telegram_application.initialize()
+    await telegram_application.start()
+
+    webhook_kwargs = {
+        "url": TELEGRAM_WEBHOOK_URL,
+    }
+
+    if TELEGRAM_WEBHOOK_SECRET:
+        webhook_kwargs["secret_token"] = TELEGRAM_WEBHOOK_SECRET
+
+    await telegram_application.bot.set_webhook(**webhook_kwargs)
+
+    print("✅ Telegram webhook set:", TELEGRAM_WEBHOOK_URL)
+
+    try:
+        yield
+    finally:
+        await telegram_application.stop()
+        await telegram_application.shutdown()
+
+
+app = FastAPI(lifespan=lifespan)
 
 
 # =========================================================
@@ -48,17 +90,7 @@ PLAN_DAYS = {
 # TELEGRAM BOT
 # =========================================================
 
-telegram_request = HTTPXRequest(
-    connect_timeout=30,
-    read_timeout=30,
-    write_timeout=30,
-    pool_timeout=30,
-)
-
-telegram_bot = Bot(
-    token=BOT_TOKEN,
-    request=telegram_request,
-)
+telegram_bot = telegram_application.bot
 
 
 # =========================================================
@@ -89,652 +121,698 @@ async def create_premium_invite():
 
 
 # =========================================================
+# TELEGRAM WEBHOOK
+# =========================================================
+
+@app.post("/telegram/webhook")
+async def telegram_webhook(request: Request):
+
+    if TELEGRAM_WEBHOOK_SECRET:
+        received_secret = request.headers.get(
+            "X-Telegram-Bot-Api-Secret-Token"
+        )
+
+        if not hmac.compare_digest(
+            received_secret or "",
+            TELEGRAM_WEBHOOK_SECRET,
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Invalid Telegram webhook secret",
+            )
+
+    try:
+        data = await request.json()
+        update = Update.de_json(
+            data,
+            telegram_application.bot,
+        )
+        await telegram_application.process_update(update)
+
+        return {"status": "ok"}
+
+    except Exception as e:
+        print("❌ Telegram webhook error:", e)
+        raise HTTPException(
+            status_code=500,
+            detail="Telegram update processing failed",
+        )
+
+
+# =========================================================
 # RAZORPAY WEBHOOK
 # =========================================================
+
+
+# Prevent concurrent processing of the same Razorpay webhook.
+# A webhook retry waits until the first request has fully completed.
+payment_processing_lock = asyncio.Lock()
 
 @app.post("/webhook/razorpay")
 async def razorpay_webhook(request: Request):
 
-    # =====================================================
-    # 1. READ REQUEST
-    # =====================================================
+    async with payment_processing_lock:
 
-    body = await request.body()
+        # =====================================================
+        # 1. READ REQUEST
+        # =====================================================
 
-    signature = request.headers.get(
-        "X-Razorpay-Signature"
-    )
+        body = await request.body()
 
-    if not signature:
-
-        raise HTTPException(
-            status_code=400,
-            detail="Missing Razorpay signature",
+        signature = request.headers.get(
+            "X-Razorpay-Signature"
         )
 
-    # =====================================================
-    # 2. VERIFY SIGNATURE
-    # =====================================================
+        if not signature:
 
-    expected_signature = hmac.new(
-        RAZORPAY_WEBHOOK_SECRET.encode(),
-        body,
-        hashlib.sha256,
-    ).hexdigest()
+            raise HTTPException(
+                status_code=400,
+                detail="Missing Razorpay signature",
+            )
 
-    if not hmac.compare_digest(
-        signature,
-        expected_signature,
-    ):
+        # =====================================================
+        # 2. VERIFY SIGNATURE
+        # =====================================================
 
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid Razorpay signature",
-        )
+        expected_signature = hmac.new(
+            RAZORPAY_WEBHOOK_SECRET.encode(),
+            body,
+            hashlib.sha256,
+        ).hexdigest()
 
-    # =====================================================
-    # 3. PARSE JSON
-    # =====================================================
+        if not hmac.compare_digest(
+            signature,
+            expected_signature,
+        ):
 
-    try:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid Razorpay signature",
+            )
 
-        data = json.loads(
-            body.decode("utf-8")
-        )
+        # =====================================================
+        # 3. PARSE JSON
+        # =====================================================
 
-    except json.JSONDecodeError:
+        try:
 
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid JSON payload",
-        )
+            data = json.loads(
+                body.decode("utf-8")
+            )
 
-    event = data.get("event")
+        except json.JSONDecodeError:
 
-    print(
-        f"\n✅ Verified Razorpay event: {event}"
-    )
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid JSON payload",
+            )
 
-    # =====================================================
-    # 4. ONLY PROCESS PAYMENT_LINK.PAID
-    # =====================================================
-
-    if event != "payment_link.paid":
+        event = data.get("event")
 
         print(
-            f"ℹ️ Ignoring event: {event}"
+            f"\n✅ Verified Razorpay event: {event}"
         )
 
-        return {
-            "status": "ignored",
-            "event": event,
-        }
+        # =====================================================
+        # 4. ONLY PROCESS PAYMENT_LINK.PAID
+        # =====================================================
 
-    payload = data.get(
-        "payload",
-        {},
-    )
+        if event != "payment_link.paid":
 
-    # =====================================================
-    # 5. GET PAYMENT INFORMATION
-    # =====================================================
+            print(
+                f"ℹ️ Ignoring event: {event}"
+            )
 
-    payment_link = (
-        payload
-        .get(
-            "payment_link",
+            return {
+                "status": "ignored",
+                "event": event,
+            }
+
+        payload = data.get(
+            "payload",
             {},
         )
-        .get(
-            "entity",
-            {},
-        )
-    )
 
-    payment = (
-        payload
-        .get(
-            "payment",
-            {},
-        )
-        .get(
-            "entity",
-            {},
-        )
-    )
+        # =====================================================
+        # 5. GET PAYMENT INFORMATION
+        # =====================================================
 
-    payment_link_id = payment_link.get(
-        "id"
-    )
-
-    payment_id = payment.get(
-        "id"
-    )
-
-    if not payment_link_id or not payment_id:
-
-        raise HTTPException(
-            status_code=400,
-            detail="Missing payment information",
+        payment_link = (
+            payload
+            .get(
+                "payment_link",
+                {},
+            )
+            .get(
+                "entity",
+                {},
+            )
         )
 
-    print(
-        "Payment Link ID:",
-        payment_link_id,
-    )
+        payment = (
+            payload
+            .get(
+                "payment",
+                {},
+            )
+            .get(
+                "entity",
+                {},
+            )
+        )
 
-    print(
-        "Payment ID:",
-        payment_id,
-    )
+        payment_link_id = payment_link.get(
+            "id"
+        )
 
-    # =====================================================
-    # 6. GET EXISTING PAYMENT STATE
-    # =====================================================
+        payment_id = payment.get(
+            "id"
+        )
 
-    existing_payment = get_payment(
-        payment_link_id
-    )
+        if not payment_link_id or not payment_id:
 
-    if not existing_payment:
+            raise HTTPException(
+                status_code=400,
+                detail="Missing payment information",
+            )
 
         print(
-            "⚠️ Payment Link ID not found "
-            "in Payments sheet."
+            "Payment Link ID:",
+            payment_link_id,
         )
-
-        return {
-            "status": "payment_record_not_found"
-        }
-
-    status = str(
-        existing_payment.get(
-            "Status",
-            "",
-        )
-    ).strip().lower()
-
-    invite_link = str(
-        existing_payment.get(
-            "Invite Link",
-            "",
-        )
-    ).strip()
-
-    print(
-        "Current payment status:",
-        status,
-    )
-
-    # =====================================================
-    # 7. FULLY COMPLETED PAYMENT
-    # =====================================================
-
-    if status == "paid":
 
         print(
-            "ℹ️ Payment already fully processed."
+            "Payment ID:",
+            payment_id,
         )
 
-        return {
-            "status": "already_processed"
-        }
+        # =====================================================
+        # 6. GET EXISTING PAYMENT STATE
+        # =====================================================
 
-    # =====================================================
-    # 8. UPDATE PAYMENT ID
-    # =====================================================
-
-    update_payment(
-        payment_link_id=payment_link_id,
-        payment_id=payment_id,
-    )
-
-    # =====================================================
-    # 9. DETERMINE PLAN
-    # =====================================================
-
-    description = payment_link.get(
-        "description",
-        "",
-    )
-
-    plan_name = None
-    plan_days = None
-
-    for plan, days in PLAN_DAYS.items():
-
-        if plan in description:
-
-            plan_name = plan
-            plan_days = days
-
-            break
-
-    if plan_days is None:
-
-        print(
-            "❌ Could not determine "
-            "subscription plan."
+        existing_payment = get_payment(
+            payment_link_id
         )
 
-        raise HTTPException(
-            status_code=400,
-            detail="Unknown subscription plan",
-        )
+        if not existing_payment:
 
-    print(
-        "Plan:",
-        plan_name,
-    )
+            print(
+                "⚠️ Payment Link ID not found "
+                "in Payments sheet."
+            )
 
-    # =====================================================
-    # 10. GET TELEGRAM ID
-    # =====================================================
+            return {
+                "status": "payment_record_not_found"
+            }
 
-    reference_id = payment_link.get(
-        "reference_id",
-        "",
-    )
+        status = str(
+            existing_payment.get(
+                "Status",
+                "",
+            )
+        ).strip().lower()
 
-    reference_parts = reference_id.split(
-        "_"
-    )
-
-    if len(reference_parts) < 2:
-
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid reference ID",
-        )
-
-    tg_id = reference_parts[1]
-
-    print(
-        "Telegram ID:",
-        tg_id,
-    )
-
-    # =====================================================
-    # 11. GET TELEGRAM PROFILE
-    # =====================================================
-
-    try:
-
-        chat = await telegram_bot.get_chat(
-            chat_id=int(tg_id)
-        )
-
-    except Exception as e:
-
-        print(
-            "❌ Failed to get Telegram profile:",
-            e,
-        )
-
-        raise HTTPException(
-            status_code=500,
-            detail="Failed to get Telegram profile",
-        )
-
-    name = chat.first_name or ""
-
-    if chat.last_name:
-
-        name = (
-            f"{name} {chat.last_name}"
+        invite_link = str(
+            existing_payment.get(
+                "Invite Link",
+                "",
+            )
         ).strip()
 
-    username = (
-        f"@{chat.username}"
-        if chat.username
-        else "N/A"
-    )
-
-    print(
-        "Telegram Name:",
-        name,
-    )
-
-    print(
-        "Telegram Username:",
-        username,
-    )
-
-    # =====================================================
-    # 12. PAYMENT DATE
-    # =====================================================
-
-    created_at = payment.get(
-        "created_at"
-    )
-
-    if not created_at:
-
-        raise HTTPException(
-            status_code=400,
-            detail="Missing payment creation time",
+        print(
+            "Current payment status:",
+            status,
         )
 
-    ist = timezone(
-        timedelta(
-            hours=5,
-            minutes=30,
-        )
-    )
+        # =====================================================
+        # 7. FULLY COMPLETED PAYMENT
+        # =====================================================
 
-    payment_dt = datetime.fromtimestamp(
-        created_at,
-        tz=ist,
-    )
+        if status == "paid":
 
-    payment_date = payment_dt.strftime(
-        "%m/%d/%Y"
-    )
+            print(
+                "ℹ️ Payment already fully processed."
+            )
 
-    print(
-        "Payment Date:",
-        payment_date,
-    )
+            return {
+                "status": "already_processed"
+            }
 
-    # =====================================================
-    # 13. CHECK WHETHER THIS IS A RENEWAL
-    # =====================================================
+        # =====================================================
+        # 8. UPDATE PAYMENT ID
+        # =====================================================
 
-    expired_user = None
-
-    try:
-
-        expired_user = find_expired_user(
-            tg_id
+        update_payment(
+            payment_link_id=payment_link_id,
+            payment_id=payment_id,
         )
 
-    except Exception as e:
+        # =====================================================
+        # 9. DETERMINE PLAN
+        # =====================================================
+
+        description = payment_link.get(
+            "description",
+            "",
+        )
+
+        plan_name = None
+        plan_days = None
+
+        for plan, days in PLAN_DAYS.items():
+
+            if plan in description:
+
+                plan_name = plan
+                plan_days = days
+
+                break
+
+        if plan_days is None:
+
+            print(
+                "❌ Could not determine "
+                "subscription plan."
+            )
+
+            raise HTTPException(
+                status_code=400,
+                detail="Unknown subscription plan",
+            )
 
         print(
-            "⚠️ Could not check Expired sheet:",
-            e,
+            "Plan:",
+            plan_name,
         )
 
-    is_renewal = expired_user is not None
+        # =====================================================
+        # 10. GET TELEGRAM ID
+        # =====================================================
 
-    if is_renewal:
+        reference_id = payment_link.get(
+            "reference_id",
+            "",
+        )
+
+        reference_parts = reference_id.split(
+            "_"
+        )
+
+        if len(reference_parts) < 2:
+
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid reference ID",
+            )
+
+        tg_id = reference_parts[1]
 
         print(
-            "🔄 Renewal detected for:",
+            "Telegram ID:",
             tg_id,
         )
 
-    else:
-
-        print(
-            "🆕 New/active subscriber:",
-            tg_id,
-        )
-
-    # =====================================================
-    # 14. UNBAN PREVIOUSLY EXPIRED USER
-    # =====================================================
-
-    # IMPORTANT:
-    #
-    # Cleanup bans expired users and leaves them banned.
-    #
-    # If they later renew, they MUST be unbanned before
-    # they can use the new invite link.
-    #
-    # This step only runs for users found in Expired sheet.
-
-    if is_renewal:
+        # =====================================================
+        # 11. GET TELEGRAM PROFILE
+        # =====================================================
 
         try:
 
-            await telegram_bot.unban_chat_member(
-                chat_id=int(PREMIUM_CHANNEL_ID),
-                user_id=int(tg_id),
-                only_if_banned=True,
+            chat = await telegram_bot.get_chat(
+                chat_id=int(tg_id)
             )
 
+        except Exception as e:
+
             print(
-                "✅ Previously expired user unbanned:",
+                "❌ Failed to get Telegram profile:",
+                e,
+            )
+
+            raise HTTPException(
+                status_code=500,
+                detail="Failed to get Telegram profile",
+            )
+
+        name = chat.first_name or ""
+
+        if chat.last_name:
+
+            name = (
+                f"{name} {chat.last_name}"
+            ).strip()
+
+        username = (
+            f"@{chat.username}"
+            if chat.username
+            else "N/A"
+        )
+
+        print(
+            "Telegram Name:",
+            name,
+        )
+
+        print(
+            "Telegram Username:",
+            username,
+        )
+
+        # =====================================================
+        # 12. PAYMENT DATE
+        # =====================================================
+
+        created_at = payment.get(
+            "created_at"
+        )
+
+        if not created_at:
+
+            raise HTTPException(
+                status_code=400,
+                detail="Missing payment creation time",
+            )
+
+        ist = timezone(
+            timedelta(
+                hours=5,
+                minutes=30,
+            )
+        )
+
+        payment_dt = datetime.fromtimestamp(
+            created_at,
+            tz=ist,
+        )
+
+        payment_date = payment_dt.strftime(
+            "%m/%d/%Y"
+        )
+
+        print(
+            "Payment Date:",
+            payment_date,
+        )
+
+        # =====================================================
+        # 13. CHECK WHETHER THIS IS A RENEWAL
+        # =====================================================
+
+        expired_user = None
+
+        try:
+
+            expired_user = find_expired_user(
+                tg_id
+            )
+
+        except Exception as e:
+
+            print(
+                "⚠️ Could not check Expired sheet:",
+                e,
+            )
+
+        is_renewal = expired_user is not None
+
+        if is_renewal:
+
+            print(
+                "🔄 Renewal detected for:",
                 tg_id,
-            )
-
-            # Update old Expired record.
-            #
-            # The user will now receive a new subscription
-            # in Sheet1.
-
-            update_expired_user(
-                tg_id=tg_id,
-                status="Renewed",
-            )
-
-        except Exception as e:
-
-            print(
-                "❌ Failed to unban renewal user:",
-                e,
-            )
-
-            raise HTTPException(
-                status_code=500,
-                detail="Failed to unban renewal user",
-            )
-
-    # =====================================================
-    # 15. ACTIVATE SUBSCRIPTION
-    # =====================================================
-
-    # IMPORTANT:
-    #
-    # If status is already Activated or InviteCreated,
-    # DO NOT activate again.
-    #
-    # This prevents Razorpay webhook retries from adding
-    # another subscription period.
-
-    if status not in [
-        "activated",
-        "invitecreated",
-    ]:
-
-        try:
-
-            result = activate_subscription(
-                tg_id=tg_id,
-                plan_days=plan_days,
-                payment_date=payment_date,
-                name=name,
-                username=username,
-            )
-
-            print(
-                "✅ Subscription activated:",
-                result,
-            )
-
-            update_payment(
-                payment_link_id=payment_link_id,
-                status="Activated",
-            )
-
-            status = "activated"
-
-        except Exception as e:
-
-            print(
-                "❌ Subscription activation failed:",
-                e,
-            )
-
-            raise HTTPException(
-                status_code=500,
-                detail="Subscription activation failed",
-            )
-
-    else:
-
-        print(
-            "ℹ️ Subscription already activated. "
-            "Skipping activation."
-        )
-
-        result = {
-            "end_date": "Already activated"
-        }
-
-    # =====================================================
-    # 16. CREATE INVITE ONLY IF NECESSARY
-    # =====================================================
-
-    if not invite_link:
-
-        try:
-
-            invite_link = (
-                await create_premium_invite()
-            )
-
-            print(
-                "✅ Premium invite created."
-            )
-
-            update_payment(
-                payment_link_id=payment_link_id,
-                status="InviteCreated",
-                invite_link=invite_link,
-            )
-
-            status = "invitecreated"
-
-        except Exception as e:
-
-            print(
-                "❌ Failed to create invite:",
-                e,
-            )
-
-            # Payment remains Activated.
-            #
-            # On Razorpay retry:
-            # subscription activation will be skipped
-            # and invite creation will be attempted again.
-
-            raise HTTPException(
-                status_code=500,
-                detail="Failed to create premium invite",
-            )
-
-    else:
-
-        print(
-            "ℹ️ Invite already exists. "
-            "Skipping invite creation."
-        )
-
-    # =====================================================
-    # 17. SEND TELEGRAM MESSAGE
-    # =====================================================
-
-    # If previous processing already reached this point,
-    # the invite is available and we can safely send it.
-
-    try:
-
-        # Get current member to obtain actual
-        # subscription end date.
-
-        from .sheets import find_member
-
-        member = find_member(tg_id)
-
-        if member:
-
-            end_date = str(
-                member.get(
-                    "End Date",
-                    "",
-                )
             )
 
         else:
 
-            end_date = "Active"
+            print(
+                "🆕 New/active subscriber:",
+                tg_id,
+            )
 
-        await telegram_bot.send_message(
-            chat_id=int(tg_id),
-            text=(
-                "🎉 *Payment Successful!*\n\n"
-                f"💎 Plan: {plan_name}\n"
-                f"📅 Valid until: {end_date}\n\n"
-                "🔐 *Bongo Verse Premium "
-                "Access Link:*\n"
-                f"{invite_link}\n\n"
-                "⚠️ This link can be used "
-                "only once."
-            ),
-            parse_mode="Markdown",
-        )
+        # =====================================================
+        # 14. UNBAN PREVIOUSLY EXPIRED USER
+        # =====================================================
 
-        print(
-            "✅ Premium invite sent "
-            "to user."
-        )
-
-    except Exception as e:
-
-        print(
-            "❌ Failed to send Telegram "
-            f"message: {e}"
-        )
-
-        # Invite is already stored.
+        # IMPORTANT:
         #
-        # A retry will NOT create another
-        # subscription or another invite.
+        # Cleanup bans expired users and leaves them banned.
+        #
+        # If they later renew, they MUST be unbanned before
+        # they can use the new invite link.
+        #
+        # This step only runs for users found in Expired sheet.
 
-        raise HTTPException(
-            status_code=500,
-            detail="Failed to send Telegram message",
+        if is_renewal:
+
+            try:
+
+                await telegram_bot.unban_chat_member(
+                    chat_id=int(PREMIUM_CHANNEL_ID),
+                    user_id=int(tg_id),
+                    only_if_banned=True,
+                )
+
+                print(
+                    "✅ Previously expired user unbanned:",
+                    tg_id,
+                )
+
+                # Update old Expired record.
+                #
+                # The user will now receive a new subscription
+                # in Sheet1.
+
+                update_expired_user(
+                    tg_id=tg_id,
+                    status="Renewed",
+                )
+
+            except Exception as e:
+
+                print(
+                    "❌ Failed to unban renewal user:",
+                    e,
+                )
+
+                raise HTTPException(
+                    status_code=500,
+                    detail="Failed to unban renewal user",
+                )
+
+        # =====================================================
+        # 15. ACTIVATE SUBSCRIPTION
+        # =====================================================
+
+        # IMPORTANT:
+        #
+        # If status is already Activated or InviteCreated,
+        # DO NOT activate again.
+        #
+        # This prevents Razorpay webhook retries from adding
+        # another subscription period.
+
+        if status not in [
+            "activated",
+            "invitecreated",
+        ]:
+
+            try:
+
+                result = activate_subscription(
+                    tg_id=tg_id,
+                    plan_days=plan_days,
+                    payment_date=payment_date,
+                    name=name,
+                    username=username,
+                )
+
+                print(
+                    "✅ Subscription activated:",
+                    result,
+                )
+
+                update_payment(
+                    payment_link_id=payment_link_id,
+                    status="Activated",
+                )
+
+                status = "activated"
+
+            except Exception as e:
+
+                print(
+                    "❌ Subscription activation failed:",
+                    e,
+                )
+
+                raise HTTPException(
+                    status_code=500,
+                    detail="Subscription activation failed",
+                )
+
+        else:
+
+            print(
+                "ℹ️ Subscription already activated. "
+                "Skipping activation."
+            )
+
+            result = {
+                "end_date": "Already activated"
+            }
+
+        # =====================================================
+        # 16. CREATE INVITE ONLY IF NECESSARY
+        # =====================================================
+
+        if not invite_link:
+
+            try:
+
+                invite_link = (
+                    await create_premium_invite()
+                )
+
+                print(
+                    "✅ Premium invite created."
+                )
+
+                update_payment(
+                    payment_link_id=payment_link_id,
+                    status="InviteCreated",
+                    invite_link=invite_link,
+                )
+
+                status = "invitecreated"
+
+            except Exception as e:
+
+                print(
+                    "❌ Failed to create invite:",
+                    e,
+                )
+
+                # Payment remains Activated.
+                #
+                # On Razorpay retry:
+                # subscription activation will be skipped
+                # and invite creation will be attempted again.
+
+                raise HTTPException(
+                    status_code=500,
+                    detail="Failed to create premium invite",
+                )
+
+        else:
+
+            print(
+                "ℹ️ Invite already exists. "
+                "Skipping invite creation."
+            )
+
+        # =====================================================
+        # 17. SEND TELEGRAM MESSAGE
+        # =====================================================
+
+        # If previous processing already reached this point,
+        # the invite is available and we can safely send it.
+
+        try:
+
+            # Get current member to obtain actual
+            # subscription end date.
+
+            from .sheets import find_member
+
+            member = find_member(tg_id)
+
+            if member:
+
+                end_date = str(
+                    member.get(
+                        "End Date",
+                        "",
+                    )
+                )
+
+            else:
+
+                end_date = "Active"
+
+            await telegram_bot.send_message(
+                chat_id=int(tg_id),
+                text=(
+                    "🎉 *Payment Successful!*\n\n"
+                    f"💎 Plan: {plan_name}\n"
+                    f"📅 Valid until: {end_date}\n\n"
+                    "🔐 *Bongo Verse Premium "
+                    "Access Link:*\n"
+                    f"{invite_link}\n\n"
+                    "⚠️ This link can be used "
+                    "only once."
+                ),
+                parse_mode="Markdown",
+            )
+
+            print(
+                "✅ Premium invite sent "
+                "to user."
+            )
+
+        except Exception as e:
+
+            print(
+                "❌ Failed to send Telegram "
+                f"message: {e}"
+            )
+
+            # Invite is already stored.
+            #
+            # A retry will NOT create another
+            # subscription or another invite.
+
+            raise HTTPException(
+                status_code=500,
+                detail="Failed to send Telegram message",
+            )
+
+        # =====================================================
+        # 18. MARK PAYMENT AS FULLY PAID
+        # =====================================================
+
+        final_update = update_payment(
+            payment_link_id=payment_link_id,
+            payment_id=payment_id,
+            status="Paid",
+            invite_link=invite_link,
         )
 
-    # =====================================================
-    # 18. MARK PAYMENT AS FULLY PAID
-    # =====================================================
+        if not final_update:
 
-    final_update = update_payment(
-        payment_link_id=payment_link_id,
-        payment_id=payment_id,
-        status="Paid",
-        invite_link=invite_link,
-    )
+            print(
+                "⚠️ Subscription and invite completed, "
+                "but payment status could not be "
+                "updated to Paid."
+            )
 
-    if not final_update:
+            raise HTTPException(
+                status_code=500,
+                detail="Failed to finalize payment record",
+            )
 
         print(
-            "⚠️ Subscription and invite completed, "
-            "but payment status could not be "
-            "updated to Paid."
+            "✅ Payment marked as Paid."
         )
 
-        raise HTTPException(
-            status_code=500,
-            detail="Failed to finalize payment record",
+        # =====================================================
+        # 19. COMPLETE
+        # =====================================================
+
+        print(
+            "🎉 Payment processing completed "
+            "successfully."
         )
 
-    print(
-        "✅ Payment marked as Paid."
-    )
-
-    # =====================================================
-    # 19. COMPLETE
-    # =====================================================
-
-    print(
-        "🎉 Payment processing completed "
-        "successfully."
-    )
-
-    return {
-        "status": "success"
-    }
+        return {
+            "status": "success"
+        }
