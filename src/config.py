@@ -12,7 +12,11 @@ RAZORPAY_WEBHOOK_SECRET = os.getenv("RAZORPAY_WEBHOOK_SECRET")
 SHEET_ID = "1SHkWYfQ3MTB2bHdjsbYFM9mF35v0UTYljvGXU4vRRxU"
 SHEET_NAME = "Sheet1"
 PAYMENTS_SHEET_NAME = "Payments"
-GOOGLE_CREDENTIALS = "credentials/google-service-account.json"
+GOOGLE_CREDENTIALS = (
+    "/etc/secrets/google-service-account.json"
+    if os.getenv("RENDER")
+    else "credentials/google-service-account.json"
+)
 PREMIUM_CHANNEL_ID = os.getenv("PREMIUM_CHANNEL_ID")
 EXPIRED_SHEET_NAME = "Expired"
 if not BOT_TOKEN:
