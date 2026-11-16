@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0a0a0f">
+    <title>Bongo Verse Premium  EXTRAS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="https://cdn.plyr.io/3.7.8/plyr.css" />
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
+    <script src="https://cdn.plyr.io/3.7.8/plyr.js"></script>
+    <script src="https://telegram.org/js/telegram-widget.js?22"></script>
+
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --bg2: #12121a;
+            --bg3: #1a1a24;
+            --bg4: #22222f;
+            --txt: #eaeaf0;
+            --txt2: #8a8aa0;
+            --accent: #6c5ce7;
+            --accent2: #a29bfe;
+            --live: #ff4757;
+            --live-glow: rgba(255,71,87,0.4);
+            --gold: #f5c842;
+            --card-w: 160px;
+            --gap: 12px;
+            --radius: 14px;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--txt);
+            height: 100dvh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* SCREENS */
+        .screen { display: none; width:100%; height:100vh; position:fixed; top:0; left:0; z-index:1000; background:var(--bg); }
+        .screen.active { display:flex; }
+        .center-screen { justify-content:center; align-items:center; padding:20px; }
+
+        .gate-card {
+            width:100%; max-width:400px; background:var(--bg2); border:1px solid rgba(108,92,231,0.3);
+            border-radius:24px; padding:40px 30px; text-align:center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+        }
+        .brand-badge {
+            display:inline-block; padding:8px 16px; border-radius:999px;
+            background:rgba(108,92,231,0.15); color:var(--accent2); margin-bottom:20px;
+            font-size:.75rem; font-weight:700; letter-spacing:1px;
+        }
+        .gate-card h1 {
+            font-size:2.2rem; font-weight:800; line-height:1.1; margin-bottom:12px;
+            background:linear-gradient(135deg, #6c5ce7, #a29bfe);
+            -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+        }
+        .gate-card h1 span { color:#fff; -webkit-text-fill-color:#fff; }
+        .gate-card .sub { color:var(--txt2); line-height:1.7; margin-bottom:25px; font-size:0.9rem; }
+
+        .loader {
+            width:50px; height:50px; border:4px solid #222; border-top-color:var(--accent);
+            border-radius:50%; animation:spin .8s linear infinite; margin:20px auto;
+        }
+        @keyframes spin { to { transform:rotate(360deg); } }
+
+        .denied-card {
+            width:100%; max-width:400px; background:var(--bg2); border:1px solid rgba(255,71,87,0.2);
+            border-radius:20px; padding:35px 25px; text-align:center;
+        }
+        .denied-card h2 { color:var(--live); margin-bottom:10px; font-size:1.8rem; }
+        .denied-card p { color:var(--txt2); margin-bottom:18px; }
+        .btn-join {
+            display:inline-block; padding:12px 24px; border-radius:12px;
+            background:linear-gradient(135deg, #6c5ce7, #a29bfe); color:#fff;
+            text-decoration:none; font-weight:700; transition:0.2s;
+            box-shadow: 0 0 30px rgba(108,92,231,0.3);
+        }
+        .btn-join:hover { transform:scale(1.03); box-shadow: 0 0 45px rgba(108,92,231,0.5); }
+
+        #tg-widget { min-height: 60px; }
+
+        /* MAIN APP */
+        .app-container { display:none; flex-direction:column; height:100dvh; }
+        .app-container.active { display:flex; }
+
+        .header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 0 20px;
+            height: 60px;
+            flex-shrink: 0;
+            background: var(--bg2);
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+            z-index: 10;
+        }
+        .logo {
+            width: 38px; height: 38px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 800; font-size: 18px; color: white;
+        }
+        .title { font-weight: 700; font-size: 1.15rem; letter-spacing: -0.3px; }
+        .header-right {
+            margin-left: auto;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .role-badge {
+            font-size: 0.6rem; padding: 4px 12px; border-radius: 999px;
+            background: rgba(108,92,231,0.15); color: var(--accent2);
+            font-weight: 700; letter-spacing: 0.5px;
+        }
+        .logout-btn {
+            background: rgba(255,71,87,0.12); border: 1px solid rgba(255,71,87,0.2);
+            color: var(--live); border-radius: 30px; padding: 5px 14px;
+            font-size: 0.7rem; cursor: pointer; font-weight: 600;
+            transition: 0.2s;
+        }
+        .logout-btn:hover { background: rgba(255,71,87,0.2); }
+        .live-badge {
+            display: flex; align-items: center; gap: 4px;
+            background: rgba(255,71,87,0.08);
+            border: 1px solid rgba(255,71,87,0.25);
+            color: var(--live);
+            font-weight: 700; font-size: 0.65rem;
+            text-transform: uppercase; letter-spacing: 1px;
+            padding: 4px 12px; border-radius: 20px;
+        }
+        .live-dot {
+            width: 6px; height: 6px; border-radius: 50%;
+            background: var(--live);
+            box-shadow: 0 0 6px var(--live-glow);
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse { 0%,100%{ opacity:1; } 50%{ opacity:0.3; } }
+
+        .player-container {
+            flex: 1;
+            min-height: 0;
+            position: relative;
+            background: #000;
+            overflow: hidden;
+        }
+        .player-container .plyr { width: 100%; height: 100%; }
+        .player-container video { width: 100%; height: 100%; object-fit: fill; background: #000; }
+        .player-placeholder {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            pointer-events: none;
+            background: var(--bg2);
+            transition: opacity 0.3s;
+            z-index: 1;
+        }
+        .player-placeholder.hidden { opacity: 0; visibility: hidden; }
+        .placeholder-icon { font-size: 60px; opacity: 0.6; }
+        .placeholder-text { font-size: 1rem; color: var(--txt2); }
+
+        .now-playing {
+            display: none;
+            align-items: center; gap: 12px;
+            padding: 0 20px; height: 52px;
+            flex-shrink: 0;
+            background: var(--bg2);
+            border-top: 1px solid rgba(255,255,255,0.04);
+            font-size: 0.85rem;
+        }
+        .now-playing.active { display: flex; }
+        .np-live {
+            color: var(--live); font-weight: 700;
+            font-size: 0.65rem; text-transform: uppercase;
+            letter-spacing: 1px;
+            background: rgba(255,71,87,0.08);
+            padding: 3px 10px; border-radius: 12px;
+            flex-shrink: 0;
+        }
+        .np-logo {
+            width: 38px; height: 30px;
+            object-fit: contain; background: #fff;
+            border-radius: 8px; padding: 3px; flex-shrink: 0;
+        }
+        .np-logo.hidden { display: none; }
+        .np-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+        .quality-wrap { margin-left: auto; display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+        .quality-label { color: var(--txt2); font-size: 0.7rem; font-weight: 600; }
+        .quality-select {
+            appearance: none;
+            -webkit-appearance: none;
+            min-width: 92px;
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 10px;
+            background: var(--bg3);
+            color: var(--txt);
+            padding: 6px 28px 6px 10px;
+            font: inherit; font-size: 0.75rem; font-weight: 700;
+            cursor: pointer; outline: none;
+            background-image: linear-gradient(45deg, transparent 50%, #aaa 50%), linear-gradient(135deg, #aaa 50%, transparent 50%);
+            background-position: calc(100% - 14px) 50%, calc(100% - 10px) 50%;
+            background-size: 4px 4px, 4px 4px;
+            background-repeat: no-repeat;
+        }
+        .quality-select:disabled { opacity: .55; cursor: not-allowed; }
+
+        .channel-strip-wrapper {
+            flex-shrink: 0;
+            padding: 14px 0 18px;
+            background: var(--bg);
+            border-top: 1px solid rgba(255,255,255,0.04);
+            user-select: none;
+        }
+        .channel-strip {
+            display: flex; gap: var(--gap);
+            padding: 0 20px;
+            overflow-x: auto;
+            scroll-snap-type: x mandatory;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+        .channel-strip::-webkit-scrollbar { display: none; }
+
+        .channel-card {
+            flex: 0 0 var(--card-w);
+            scroll-snap-align: start;
+            background: var(--bg2);
+            border-radius: var(--radius);
+            padding: 12px 8px;
+            display: flex; flex-direction: column; align-items: center; gap: 10px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            border: 2px solid transparent;
+            position: relative;
+        }
+        .channel-card:hover { background: var(--bg3); transform: translateY(-3px); box-shadow: 0 12px 24px rgba(0,0,0,0.3); }
+        .channel-card.active {
+            background: rgba(108,92,231,0.08);
+            border-color: var(--accent);
+            box-shadow: 0 0 20px rgba(108,92,231,0.15);
+        }
+        .card-avatar {
+            width: 72px; height: 58px;
+            border-radius: 14px;
+            background: #fff;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 22px; font-weight: 800;
+            color: var(--accent);
+            flex-shrink: 0;
+            overflow: hidden;
+            padding: 6px;
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+        }
+        .card-avatar img { width: 100%; height: 100%; object-fit: contain; display: block; }
+        .avatar-fallback { display: none; }
+        .card-avatar.logo-failed img { display: none; }
+        .card-avatar.logo-failed .avatar-fallback { display: block; }
+        .channel-card.active .card-avatar {
+            box-shadow: 0 0 0 2px var(--accent), 0 8px 20px rgba(108,92,231,0.22);
+        }
+        .card-name {
+            font-size: 0.7rem; font-weight: 600;
+            text-align: center; line-height: 1.3;
+            display: -webkit-box;
+            -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+            overflow: hidden; width: 100%; color: var(--txt);
+        }
+        .active-eq {
+            display: none; position: absolute; bottom: -4px; left: 50%;
+            transform: translateX(-50%); gap: 2px;
+        }
+        .channel-card.active .active-eq { display: flex; }
+        .eq-bar {
+            width: 3px; border-radius: 2px;
+            background: var(--live);
+            animation: eq 0.7s infinite alternate ease-in-out;
+        }
+        .eq-bar:nth-child(2) { animation-delay: 0.1s; }
+        .eq-bar:nth-child(3) { animation-delay: 0.2s; }
+        @keyframes eq { from{ height:6px; } to{ height:16px; } }
+
+        .toast {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            background: var(--live); color: #fff; padding: 10px 24px; border-radius: 30px;
+            font-size: 0.8rem; font-weight: 500; z-index: 100; opacity: 0; transition: opacity 0.3s;
+            pointer-events: none;
+        }
+        .toast.show { opacity: 1; }
+
+        @media (max-width: 768px) {
+            :root { --card-w: 125px; --gap: 8px; }
+            .card-avatar { width: 56px; height: 44px; font-size: 16px; border-radius: 10px; padding: 4px; }
+            .card-name { font-size: 0.65rem; }
+            .now-playing { font-size: 0.75rem; padding: 0 10px; gap: 8px; height: 46px; flex-wrap: wrap; }
+            .quality-label { display: none; }
+            .quality-select { min-width: 72px; padding-left: 6px; font-size: 0.7rem; }
+            .np-logo { width: 30px; height: 24px; }
+            .header { padding: 0 12px; gap: 10px; height: 52px; }
+            .title { font-size: 0.95rem; }
+            .live-badge { font-size: 0.55rem; padding: 2px 10px; }
+            .gate-card { padding: 30px 20px; }
+            .gate-card h1 { font-size: 1.8rem; }
+        }
+        @media (max-width: 480px) {
+            :root { --card-w: 105px; }
+            .card-avatar { width: 46px; height: 36px; font-size: 12px; border-radius: 8px; padding: 3px; }
+            .card-name { font-size: 0.6rem; }
+            .channel-card { padding: 8px 6px; gap: 6px; }
+            .now-playing { padding: 0 8px; gap: 5px; font-size: 0.7rem; height: 42px; }
+            .quality-select { min-width: 60px; font-size: 0.6rem; padding: 4px 22px 4px 6px; }
+            .np-live { font-size: 0.55rem; padding: 2px 8px; }
+            .np-logo { width: 26px; height: 20px; }
+        }
+    </style>
+
+</head>
+<body>
+
+    <!-- ===== LOGIN SCREEN ===== -->
+    <div class="screen center-screen active" id="login-screen">
+        <div class="gate-card">
+            <div class="brand-badge">🔐 PREMIUM ACCESS</div>
+            <h1>Bongo Verse <span>Premium </span></h1>
+            <p class="sub">Exclusive channels, premium streams,<br />and ad-free experience for members only.</p>
+            <div id="tg-widget"></div>
+        </div>
+    </div>
+
+    <!-- ===== CHECKING SCREEN ===== -->
+    <div class="screen center-screen" id="checking-screen">
+        <div style="text-align:center;">
+            <div class="loader"></div>
+            <p style="color:var(--txt2);margin-top:15px;">Verifying your access...</p>
+        </div>
+    </div>
+
+    <!-- ===== DENIED SCREEN ===== -->
+    <div class="screen center-screen" id="denied-screen">
+        <div class="denied-card">
+            <h2>⛔ NOT A MEMBER</h2>
+            <p>You're not on our premium list. Join now for instant access.</p>
+            <a href="https://telegram.me/anno3029/share/url?text=Hii,%20I%20Want%20To%20Join%20Premium%20Channel"
+               target="_blank" class="btn-join">
+                JOIN PREMIUM
+            </a>
+        </div>
+    </div>
+
+    <!-- ===== APP CONTAINER ===== -->
+    <div class="app-container" id="app-container">
+        <div class="header">
+            <div class="logo">TV</div>
+            <div class="title">Premium Plug X EXTRAS</div>
+            <div class="header-right">
+                <span class="role-badge" id="role-badge">MEMBER</span>
+                <div class="live-badge"><span class="live-dot"></span> LIVE</div>
+                <button class="logout-btn" id="logoutBtn">Logout</button>
+            </div>
+        </div>
+
+        <div class="player-container">
+            <video id="player" playsinline></video>
+            <div class="player-placeholder" id="placeholder">
+                <div class="placeholder-icon">📡</div>
+                <div class="placeholder-text">Choose a channel to start watching</div>
+            </div>
+        </div>
+
+        <div class="now-playing" id="nowPlaying">
+            <span class="np-live">● LIVE</span>
+            <img class="np-logo hidden" id="npLogo" alt="">
+            <span class="np-name" id="npName"></span>
+            <div class="quality-wrap">
+                <span class="quality-label">QUALITY</span>
+                <select class="quality-select" id="qualitySelect" disabled>
+                    <option value="-1">Auto</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="channel-strip-wrapper">
+            <div class="channel-strip" id="channelStrip"></div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+    // ============================================================
+    // CONFIG
+    // ============================================================
+    const CONFIG = {
+        BOT_USERNAME: 'bv_liveTV_bot',
+        SHEET_ID: '1SHkWYfQ3MTB2bHdjsbYFM9mF35v0UTYljvGXU4vRRxU',
+        API_KEY: 'AIzaSyAYAvAYYLotYyU6Qj24Y0-5qDEtxAF4_nM',
+        SHEET_NAME: 'Sheet1',
+        ADMIN_IDS: [1638479151]
+    };
+
+    // ============================================================
+    // CHANNEL DATA
+    // ============================================================
+    const rawChannels = [
+        {name:"Oggy and the Cockroaches", url_obf:"aHR0cHM6Ly9saXZlMjAuYm96enR2LmNvbS9naWF0dnBsYXlvdXQ3L2dpYXR2LTIxMDcyOC9pbmRleC5tM3U4", logo:"https://commons.wikimedia.org/wiki/Special:Redirect/file/Oggy_and_the_Cockroaches_Logo.webp"},
+        {name:"Motu and Patlu", url_obf:"aHR0cHM6Ly9saXZlMjAuYm96enR2LmNvbS9naWF0dnBsYXlvdXQ3L2dpYXR2LTIwOTYyMi9pbmRleC5tM3U4", logo:"https://image.tmdb.org/t/p/original/6cVcX2hRaWsUYPXr0It4HkVcx1F.png"},
+        {name:"Doraemon Live", url_obf:"aHR0cHM6Ly9saXZlMjAuYm96enR2LmNvbS9naWF0dnBsYXlvdXQ3L2dpYXR2LTIwOTkwMi9pbmRleC5tM3U4", logo:"https://commons.wikimedia.org/wiki/Special:Redirect/file/Doraemon_Logo2.png"},
+        {name:"Shinchan 24/7", url_obf:"aHR0cHM6Ly9saXZlMjAuYm96enR2LmNvbS9naWF0dnBsYXlvdXQ3L2dpYXR2LTIxMDc4MC90cmFja3MtdjFhMS9tb25vLnRzLm0zdTg=", logo:"https://commons.wikimedia.org/wiki/Special:Redirect/file/Crayon_Shin-chan.png"},
+        {name:"Green TV", url_obf:"aHR0cHM6Ly9ncmVlbmdvbGQuY2RuLnJ1bm4udHYvZ3JlZW5nb2xkL3N0cmVhbS9ncm5nbGQvbWFuaWZlc3QvMS5tM3U4", logo:"https://www.greengold.tv/assets/logo-small.png"},
+        {name:"Shemaroo Josh", url_obf:"aHR0cHM6Ly9haXJ0ZWxhcHAuc2hlbWFyb28uY29tL3NoZW1hcm9vQ2h1bWJha1RWL3NtaWw6c2hlbWFyb29DaHVtYmFrVFZhZHAuc21pbC9jaHVua2xpc3RfYjE2MjgwMDBfc2xlbmcubTN1OA==", logo:"https://www.lyngsat.com/logo/tv/ss/shemaroo-josh-in.png"},
+        {name:"Goldmines 2", url_obf:"aHR0cHM6Ly9jZG4tMi5waXNob3cudHYvbGl2ZS8xNDYwL21hc3Rlci5tM3U4", logo:"https://www.lyngsat.com/logo/tv/gg/goldmines-2-in.png"},
+        {name:"Goldmines Movies", url_obf:"aHR0cHM6Ly9jZG4tMi5waXNob3cudHYvbGl2ZS8xNDYxL21hc3Rlci5tM3U4", logo:"https://yt3.googleusercontent.com/d66J-MMZ06-55gkF5maclPGB5f5j1L0SAs3iWnl3lhoswlWrJ67wD2a3mZGkgHgt-W3kMrIT=s900-c-k-c0x00ffffff-no-rj"},
+        {name:"Aaj Tak HD", url_obf:"aHR0cHM6Ly9saXZlaHViLXZvaWRuZXQub25yZW5kZXIuY29tL2NsdXN0ZXIvc3RyZWFtY29yZS9pbi9BQUpUQUtfUkVESVMubTN1OA==", logo:"https://www.lyngsat.com/logo/tv/aa/aaj-tak-in.png"},
+        {name:"Goldmines", url_obf:"aHR0cHM6Ly9jZG4tMi5waXNob3cudHYvbGl2ZS8xNDU5L21hc3Rlci5tM3U4", logo:"https://www.lyngsat.com/logo/tv/gg/goldmines-in.png"},
+        {name:"Jungle Book", url_obf:"aHR0cHM6Ly9jYy00YmhpNW9zYWJlamM5LmFrYW1haXplZC5uZXQvdjEvbWFzdGVyLzM3MjJjNjBhODE1YzE5OWQ5YzBlZjM2YzViNzNkYTY4YTYyYjA5ZDEvY2MtNGJoaTVvc2FiZWpjOS9qdW5nbGVib29rLm0zdTg=", logo:"https://commons.wikimedia.org/wiki/Special:Redirect/file/The_Jungle_Book_Logo.svg"},
+        {name:"Republic Bharat", url_obf:"aHR0cHM6Ly92Zy1yZXB1YmxpY3R2bGl2ZS5ha2FtYWl6ZWQubmV0L3B0bnItYWlydGVseHN0cmVhbS90aXRsZS1SZXB1YmxpY19CaGFyYXQvdjEvbWFzdGVyLzYxMWQ3OWIxMWI3N2UyZjU3MTkzNGZkODBjYTE0MTM0NTM3NzJhYzcvYWMxZGZkNzMtMWM5NS00NDYyLTlmNDItYmU2OGVkYjZiN2ZmL21haW4ubTN1OA==", logo:"https://commons.wikimedia.org/wiki/Special:Redirect/file/Republicbharatlogo.png"},
+        {name:"Zee News", url_obf:"aHR0cHM6Ly9keGZ4emhxdGd0MDlpLmNsb3VkZnJvbnQubmV0L2luZGV4Lm0zdTg=", logo:"https://commons.wikimedia.org/wiki/Special:Redirect/file/Zee_News_2025.svg"},
+        {name:"Zee Uttar Pradesh Uttarakhand", url_obf:"aHR0cHM6Ly9kdXczNWljdDVxN3RoLmNsb3VkZnJvbnQubmV0L2luZGV4XzEubTN1OA==", logo:"https://www.tvlogo.org/india/zee-uttar-pradesh-uttarakhand-in.png"}
+    ];
+
+    let channels = rawChannels.map(function(ch) {
+        return { name: ch.name, url: atob(ch.url_obf), logo: ch.logo || '' };
+    });
+
+    // ============================================================
+    // SCREEN HELPERS
+    // ============================================================
+    function showScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+    }
+
+    function showApp() {
+        document.getElementById('app-container').classList.add('active');
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    }
+
+    // ============================================================
+    // TELEGRAM WIDGET
+    // ============================================================
+    (function injectWidget() {
+        const s = document.createElement('script');
+        s.src = 'https://telegram.org/js/telegram-widget.js?22';
+        s.setAttribute('data-telegram-login', CONFIG.BOT_USERNAME);
+        s.setAttribute('data-size', 'large');
+        s.setAttribute('data-radius', '10');
+        s.setAttribute('data-onauth', 'onTelegramAuth(user)');
+        s.setAttribute('data-request-access', 'write');
+        document.getElementById('tg-widget').appendChild(s);
+    })();
+
+    // ============================================================
+    // SHEET HELPERS
+    // ============================================================
+    function parseDate(str) {
+        if (!str) return null;
+        const s = str.trim();
+        if (/^\d{2}[\/\-]\d{2}[\/\-]\d{4}$/.test(s)) {
+            const [d, m, y] = s.split(/[\/\-]/);
+            return new Date(+y, +m - 1, +d);
+        }
+        const d = new Date(s);
+        return isNaN(d) ? null : d;
+    }
+
+    async function fetchSheet() {
+        const url =
+            `https://sheets.googleapis.com/v4/spreadsheets/${CONFIG.SHEET_ID}/values/${CONFIG.SHEET_NAME}!A:Z?key=${CONFIG.API_KEY}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        return (data.values || []).slice(3);
+    }
+
+    // ============================================================
+    // AUTH HANDLER
+    // ============================================================
+    window.onTelegramAuth = async function(user) {
+        sessionStorage.setItem('premium_user', JSON.stringify(user));
+        await verifyAccess(user);
+    };
+
+    async function verifyAccess(user) {
+        showScreen('checking-screen');
+
+        try {
+            const rows = await fetchSheet();
+            const row = rows.find(r => String(r[1]).trim() === String(user.id));
+
+            if (!row) {
+                showScreen('denied-screen');
+                return;
+            }
+
+            const status = (row[6] || '').trim().toLowerCase();
+            if (status !== 'active') {
+                showScreen('denied-screen');
+                return;
+            }
+
+            if (CONFIG.ADMIN_IDS.includes(user.id)) {
+                document.getElementById('role-badge').textContent = 'ADMIN';
+            }
+
+            showApp();
+            initPlayer();
+
+        } catch (err) {
+            console.error(err);
+            alert('Verification failed. Please try again.');
+            showScreen('login-screen');
+        }
+    }
+
+    // ============================================================
+    // LOGOUT
+    // ============================================================
+    document.getElementById('logoutBtn').addEventListener('click', function() {
+        sessionStorage.removeItem('premium_user');
+        document.getElementById('app-container').classList.remove('active');
+        showScreen('login-screen');
+        resetPlayer();
+    });
+
+    // ============================================================
+    // CHECK SAVED SESSION
+    // ============================================================
+    (function checkSession() {
+        const saved = sessionStorage.getItem('premium_user');
+        if (saved) {
+            try {
+                const user = JSON.parse(saved);
+                verifyAccess(user);
+            } catch (e) {
+                showScreen('login-screen');
+            }
+        }
+    })();
+
+    // ============================================================
+    // PLAYER LOGIC
+    // ============================================================
+    if (!channels.length) {
+        document.getElementById('channelStrip').innerHTML =
+            '<div style="padding:20px;color:#888;text-align:center;">No channels configured</div>';
+    }
+
+    const strip = document.getElementById('channelStrip');
+    const videoElement = document.getElementById('player');
+    const placeholder = document.getElementById('placeholder');
+    const nowPlaying = document.getElementById('nowPlaying');
+    const npName = document.getElementById('npName');
+    const npLogo = document.getElementById('npLogo');
+    const qualitySelect = document.getElementById('qualitySelect');
+    const toast = document.getElementById('toast');
+
+    let hls = null;
+    let activeChannel = null;
+    let currentIndex = -1;
+    let loadSerial = 0;
+
+    const plyr = new Plyr(videoElement, {
+        controls: ['play-large', 'play', 'progress', 'current-time', 'mute', 'volume', 'fullscreen'],
+        resetOnEnd: false,
+        autoplay: false
+    });
+
+    function buildStrip() {
+        strip.innerHTML = '';
+        channels.forEach((ch, index) => {
+            const card = document.createElement('div');
+            card.className = 'channel-card';
+            card.dataset.index = index;
+            const initials = ch.name.split(' ').slice(0, 2).map(w => w[0] || '').join('');
+            const bg = stringToColor(ch.name);
+            card.innerHTML = `
+                <div class="card-avatar">
+                    <img src="${escapeHtml(ch.logo || '')}" alt="${escapeHtml(ch.name)} logo" loading="lazy" referrerpolicy="no-referrer">
+                    <span class="avatar-fallback" style="color:${bg}">${escapeHtml(initials)}</span>
+                </div>
+                <div class="card-name">${escapeHtml(ch.name)}</div>
+                <div class="active-eq">
+                    <div class="eq-bar"></div>
+                    <div class="eq-bar"></div>
+                    <div class="eq-bar"></div>
+                </div>
+            `;
+            const logoImg = card.querySelector('.card-avatar img');
+            const avatar = card.querySelector('.card-avatar');
+            if (!ch.logo) avatar.classList.add('logo-failed');
+            logoImg.addEventListener('error', () => avatar.classList.add('logo-failed'));
+            card.addEventListener('click', () => playChannel(index, true));
+            strip.appendChild(card);
+        });
+    }
+    buildStrip();
+
+    function destroyHls() {
+        if (hls) {
+            try { hls.stopLoad(); hls.detachMedia(); hls.destroy(); } catch (e) {}
+            hls = null;
+        }
+    }
+
+    function clearVideoSource() {
+        try { videoElement.pause(); } catch (e) {}
+        videoElement.removeAttribute('src');
+        try { videoElement.load(); } catch (e) {}
+    }
+
+    function updateChannelUI(index, ch) {
+        document.querySelectorAll('.channel-card').forEach(c => c.classList.remove('active'));
+        const card = strip.querySelector(`[data-index="${index}"]`);
+        if (card) {
+            card.classList.add('active');
+            card.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+        }
+        placeholder.classList.add('hidden');
+        nowPlaying.classList.add('active');
+        npName.textContent = ch.name;
+
+        npLogo.onerror = () => npLogo.classList.add('hidden');
+        if (ch.logo) {
+            npLogo.classList.remove('hidden');
+            npLogo.src = ch.logo;
+            npLogo.alt = ch.name + ' logo';
+        } else {
+            npLogo.classList.add('hidden');
+            npLogo.removeAttribute('src');
+        }
+        resetQualityMenu('Loading…', true);
+    }
+
+    function attemptPlay(userInitiated) {
+        const p = videoElement.play();
+        if (p && typeof p.catch === 'function') {
+            p.catch(err => {
+                if (userInitiated) showToast('Tap Play once if your browser blocks playback.');
+            });
+        }
+    }
+
+    function playChannel(index, userInitiated = false) {
+        if (!channels.length) return;
+        const ch = channels[index];
+        if (!ch || !ch.url) return;
+
+        currentIndex = index;
+        activeChannel = ch;
+        const thisLoad = ++loadSerial;
+        updateChannelUI(index, ch);
+
+        destroyHls();
+        clearVideoSource();
+
+        if (window.Hls && Hls.isSupported()) {
+            hls = new Hls({
+                enableWorker: true,
+                lowLatencyMode: true,
+                backBufferLength: 30,
+                maxBufferLength: 20,
+                maxMaxBufferLength: 40,
+                manifestLoadingTimeOut: 15000,
+                levelLoadingTimeOut: 15000,
+                fragLoadingTimeOut: 20000,
+                manifestLoadingMaxRetry: 3,
+                levelLoadingMaxRetry: 3,
+                fragLoadingMaxRetry: 4
+            });
+
+            hls.on(Hls.Events.MEDIA_ATTACHED, () => {
+                if (thisLoad !== loadSerial || !hls) return;
+                hls.loadSource(ch.url);
+            });
+            hls.on(Hls.Events.MANIFEST_PARSED, () => {
+                if (thisLoad !== loadSerial || !hls) return;
+                buildQualityMenu(hls.levels || []);
+                attemptPlay(userInitiated);
+            });
+            hls.on(Hls.Events.LEVEL_SWITCHED, (event, data) => {
+                if (!hls || qualitySelect.value === '-1') return;
+                const level = hls.levels[data.level];
+                if (level) qualitySelect.title = level.height ? `Playing ${level.height}p` : 'Manual quality';
+            });
+            hls.on(Hls.Events.ERROR, (event, data) => {
+                if (thisLoad !== loadSerial) return;
+                if (!data.fatal) return;
+                if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+                    showToast('Stream network error. Retrying…');
+                    try { hls.startLoad(); } catch (e) { failCurrentStream(); }
+                } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+                    showToast('Media error. Recovering…');
+                    try { hls.recoverMediaError(); } catch (e) { failCurrentStream(); }
+                } else {
+                    failCurrentStream();
+                }
+            });
+
+            hls.attachMedia(videoElement);
+            return;
+        }
+
+        if (videoElement.canPlayType('application/vnd.apple.mpegurl')) {
+            setNativeQualityMenu();
+            videoElement.src = ch.url;
+            videoElement.addEventListener('loadedmetadata', () => {
+                if (thisLoad === loadSerial) attemptPlay(userInitiated);
+            }, { once: true });
+            return;
+        }
+
+        showToast('This browser does not support HLS playback.');
+        resetPlayer();
+    }
+
+    function failCurrentStream() {
+        destroyHls();
+        clearVideoSource();
+        showToast('Stream failed.');
+        placeholder.classList.remove('hidden');
+    }
+
+    function resetPlayer() {
+        ++loadSerial;
+        destroyHls();
+        clearVideoSource();
+        placeholder.classList.remove('hidden');
+        nowPlaying.classList.remove('active');
+        npLogo.classList.add('hidden');
+        npLogo.removeAttribute('src');
+        resetQualityMenu('Auto', true);
+        activeChannel = null;
+        currentIndex = -1;
+        document.querySelectorAll('.channel-card').forEach(c => c.classList.remove('active'));
+    }
+
+    function resetQualityMenu(label = 'Auto', disabled = true) {
+        qualitySelect.innerHTML = `<option value="-1">${label}</option>`;
+        qualitySelect.value = '-1';
+        qualitySelect.disabled = disabled;
+        qualitySelect.title = disabled ? label : 'Automatic quality';
+    }
+
+    function setNativeQualityMenu() {
+        resetQualityMenu('Auto (Native)', true);
+        qualitySelect.title = 'Safari/iOS controls HLS quality automatically';
+    }
+
+    function buildQualityMenu(levels) {
+        const byHeight = new Map();
+        levels.forEach((level, index) => {
+            const height = Number(level.height) || 0;
+            const bitrate = Number(level.bitrate) || 0;
+            const key = height || `b${Math.round(bitrate / 1000)}`;
+            const prev = byHeight.get(key);
+            if (!prev || bitrate > prev.bitrate) byHeight.set(key, { index, height, bitrate });
+        });
+        const variants = Array.from(byHeight.values()).sort((a, b) => {
+            if (a.height !== b.height) return b.height - a.height;
+            return b.bitrate - a.bitrate;
+        });
+        if (variants.length <= 1) {
+            resetQualityMenu('Auto (Fixed)', true);
+            qualitySelect.title = 'This stream exposes only one quality';
+            return;
+        }
+        qualitySelect.innerHTML = '<option value="-1">Auto</option>';
+        variants.forEach(v => {
+            const opt = document.createElement('option');
+            opt.value = String(v.index);
+            opt.textContent = v.height ? `${v.height}p` : `${Math.max(1, Math.round(v.bitrate / 1000))} kbps`;
+            qualitySelect.appendChild(opt);
+        });
+        qualitySelect.value = '-1';
+        qualitySelect.disabled = false;
+        qualitySelect.title = 'Automatic quality';
+    }
+
+    qualitySelect.addEventListener('change', () => {
+        if (!hls) { qualitySelect.value = '-1'; return; }
+        const sel = Number.parseInt(qualitySelect.value, 10);
+        if (Number.isNaN(sel)) return;
+        hls.currentLevel = sel;
+        hls.nextLevel = sel;
+    });
+
+    videoElement.addEventListener('error', () => {
+        if (!activeChannel) return;
+        if (!hls) failCurrentStream();
+    });
+    videoElement.addEventListener('stalled', () => {
+        if (hls) { try { hls.startLoad(-1); } catch (e) {} }
+    });
+
+    function stringToColor(str) {
+        let hash = 0;
+        for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
+        let color = '#';
+        for (let i = 0; i < 3; i++) color += ('00' + ((hash >> (i * 8)) & 0xFF).toString(16)).slice(-2);
+        return color;
+    }
+
+    function escapeHtml(text) {
+        return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    let toastTimer;
+
+    function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 3500);
+    }
+
+    // Keyboard navigation
+    document.addEventListener('keydown', (e) => {
+        if (!activeChannel) return;
+        if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            playChannel((currentIndex + 1) % channels.length, true);
+        } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            playChannel((currentIndex - 1 + channels.length) % channels.length, true);
+        }
+    });
+
+    window.addEventListener('beforeunload', destroyHls);
+
+    function initPlayer() {
+        // Player is initialized, just waiting for channel selection
+        // The first channel can be auto-played if desired:
+        // if (channels.length) playChannel(0, false);
+    }
+    </script>
+</body>
+</html>

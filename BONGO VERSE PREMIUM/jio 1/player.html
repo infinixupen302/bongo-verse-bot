@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Premium Player</title>
+
+  <!-- JW Player -->
+  <script src="https://content.jwplatform.com/libraries/IDzF9Zmk.js"></script>
+  <!-- Shaka Player -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/shaka-player/4.7.11/shaka-player.ui.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/shaka-player/4.7.11/controls.min.css" />
+  <script src="https://telegram.org/js/telegram-widget.js?22"></script>
+
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; user-select:none; -webkit-user-select:none; }
+    html, body { background:#000; width:100%; height:100%; overflow:hidden; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; }
+    
+    /* SCREENS */
+    .screen { display: none; width:100%; height:100vh; position:fixed; top:0; left:0; z-index:100; }
+    .screen.active { display:flex; }
+    .center-screen { justify-content:center; align-items:center; background:#000; }
+    
+    .gate-card {
+      width:100%; max-width:400px; background:#0d0a1f; border:1px solid rgba(255,26,217,0.3);
+      border-radius:24px; padding:40px 30px; text-align:center; margin:20px;
+    }
+    .brand-badge {
+      display:inline-block; padding:8px 16px; border-radius:999px;
+      background:rgba(245,200,66,0.1); color:#f5c842; margin-bottom:20px;
+      font-size:.75rem; font-weight:700; letter-spacing:1px;
+    }
+    .gate-card h1 {
+      font-size:2.2rem; font-weight:800; line-height:1.1; margin-bottom:12px;
+      background:linear-gradient(135deg, #ff1ad9, #00e0ff);
+      -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+    }
+    .gate-card .sub { color:#9d8abf; line-height:1.7; margin-bottom:25px; font-size:0.9rem; }
+    .loader {
+      width:50px; height:50px; border:4px solid #222; border-top-color:#ff1ad9;
+      border-radius:50%; animation:spin .8s linear infinite; margin:20px auto;
+    }
+    @keyframes spin { to { transform:rotate(360deg); } }
+
+    .denied-card {
+      width:100%; max-width:400px; background:#0d0a1f; border:1px solid rgba(255,59,92,0.2);
+      border-radius:20px; padding:35px 25px; text-align:center; margin:20px;
+    }
+    .denied-card h2 { color:#ff3b5c; margin-bottom:10px; font-size:1.8rem; }
+    .denied-card p { color:#9d8abf; margin-bottom:18px; }
+    .btn-join {
+      display:inline-block; padding:12px 24px; border-radius:12px;
+      background:linear-gradient(135deg, #ff1ad9, #ff4da6); color:#fff;
+      text-decoration:none; font-weight:700; transition:0.2s;
+    }
+    .btn-join:hover { transform:scale(1.03); }
+
+    .top-bar {
+      position:absolute; top:0; left:0; right:0; padding:10px 20px;
+      background:linear-gradient(to bottom, rgba(0,0,0,0.9), transparent);
+      color:white; font-weight:bold; font-size:16px; z-index:10; pointer-events:none;
+    }
+    .switch-bar { position:absolute; top:55px; left:15px; z-index:20; display:flex; gap:8px; flex-wrap:wrap; }
+    .switch-btn {
+      background:rgba(0,0,0,0.8); border:1px solid rgba(255,26,217,0.4);
+      color:#aaa; border-radius:20px; padding:5px 14px; font-size:0.7rem;
+      cursor:pointer; backdrop-filter:blur(10px); font-weight:600; transition:0.2s;
+      pointer-events:auto;
+    }
+    .switch-btn.active { background:rgba(255,26,217,0.25); color:white; border-color:#ff1ad9; }
+    #playerContainer {
+      position:relative; width:100%; max-width:800px; margin:auto; background:#000;
+      height:100vh; display:flex; align-items:center; justify-content:center;
+    }
+    #playerInner { position:relative; width:100%; padding-bottom:56.25%; background:#000; }
+    #playerInner > * { position:absolute; top:0; left:0; width:100%; height:100%; }
+    .loading-msg { color:white; text-align:center; padding-top:20vh; font-size:1.1rem; }
+    .back-btn {
+      position:absolute; bottom:20px; left:20px; z-index:30;
+      background:rgba(0,0,0,0.7); border:1px solid rgba(255,255,255,0.1);
+      color:#ccc; border-radius:30px; padding:8px 18px; font-size:0.8rem;
+      cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; gap:6px;
+      transition:0.2s; pointer-events:auto;
+    }
+    .back-btn:hover { background:rgba(255,26,217,0.2); border-color:#ff1ad9; color:white; }
+  </style>
+</head>
+<body>
+
+  <!-- ===== LOGIN SCREEN ===== -->
+  <div class="screen center-screen active" id="login-screen">
+    <div class="gate-card">
+      <div class="brand-badge">🔐 PREMIUM ACCESS</div>
+      <h1>BONGO VERSE</h1>
+      <p class="sub">Premium live TV requires membership verification.</p>
+      <div id="tg-widget"></div>
+    </div>
+  </div>
+
+  <!-- ===== CHECKING SCREEN ===== -->
+  <div class="screen center-screen" id="checking-screen">
+    <div style="text-align:center;">
+      <div class="loader"></div>
+      <p style="color:#9d8abf;margin-top:15px;">Verifying your access...</p>
+    </div>
+  </div>
+
+  <!-- ===== DENIED SCREEN ===== -->
+  <div class="screen center-screen" id="denied-screen">
+    <div class="denied-card">
+      <h2>⛔ NOT A MEMBER</h2>
+      <p>You're not on our premium list. Join now for instant access.</p>
+      <a href="https://telegram.me/anno3029/share/url?text=Hii,%20I%20Want%20To%20Join%20Premium%20Channel"
+         target="_blank" class="btn-join">
+        <i class="fab fa-telegram"></i> JOIN PREMIUM
+      </a>
+    </div>
+  </div>
+
+  <!-- ===== PLAYER SCREEN ===== -->
+  <div class="screen" id="player-screen">
+    <div class="top-bar" id="channelTitle">Premium Player</div>
+    <div class="switch-bar">
+      <button class="switch-btn active" id="btnJW">◬ JW</button>
+      <button class="switch-btn" id="btnShaka">⌂ Shaka</button>
+    </div>
+    <div id="playerContainer">
+      <div id="playerInner">
+        <div class="loading-msg">▶ Loading stream...</div>
+      </div>
+    </div>
+    <a href="javascript:history.back()" class="back-btn"><i class="fas fa-arrow-left"></i> Back</a>
+  </div>
+
+  <script>
+    // ============================================================
+    // CONFIG
+    // ============================================================
+    const CONFIG = {
+      BOT_USERNAME: 'anno3029_bot',
+      SHEET_ID: '1SHkWYfQ3MTB2bHdjsbYFM9mF35v0UTYljvGXU4vRRxU',
+      API_KEY: 'AIzaSyAYAvAYYLotYyU6Qj24Y0-5qDEtxAF4_nM',
+      SHEET_NAME: 'Sheet1',
+      ADMIN_IDS: [1638479151]
+    };
+
+    const CHANNELS_URL = 'https://jtvxweb.pages.dev/jstr4web.json';
+    const COOKIE_NEW = 'https://allinonereborn2.online/jtv-fetch/jstarcookie/cookie.json';
+    const COOKIE_FALLBACK = 'https://allinonereborn2.online/jstrweb2/cookies.json';
+    const COOKIE_NAME = '__hdnea__';
+    const REFERRER = 'https://www.jiotv.co/';
+    const USER_AGENT = 'plaYtv/7.1.5 (Linux; Android 13) ExoPlayerLib/2.11.6';
+    jwplayer.key = 'Khpp2dHxlBJHC8MCmLnBuV2jK/DwDnJMniwF6EO9HC/riJ712ZmbHg==';
+
+    // ============================================================
+    // STATE
+    // ============================================================
+    let channelData = null, streamUrl = null, token = null, keyId = null, key = null;
+    let currentPlayerType = 'jw', jwInstance = null, reconnectInterval = null;
+    let currentUser = null;
+    let isVerified = false;
+
+    const playerInner = document.getElementById('playerInner');
+    const channelTitle = document.getElementById('channelTitle');
+    const btnJW = document.getElementById('btnJW');
+    const btnShaka = document.getElementById('btnShaka');
+
+    // ============================================================
+    // SCREEN HELPERS
+    // ============================================================
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    function setLoading(msg) {
+      playerInner.innerHTML = `<div class="loading-msg">${msg}</div>`;
+    }
+
+    function showError(msg) {
+      setLoading('<span style="color:#ff3b5c;">✘ '+msg+'</span>');
+    }
+
+    // ============================================================
+    // TELEGRAM WIDGET
+    // ============================================================
+    (function injectWidget() {
+      const s = document.createElement('script');
+      s.src = 'https://telegram.org/js/telegram-widget.js?22';
+      s.setAttribute('data-telegram-login', CONFIG.BOT_USERNAME);
+      s.setAttribute('data-size', 'large');
+      s.setAttribute('data-radius', '10');
+      s.setAttribute('data-onauth', 'onTelegramAuth(user)');
+      s.setAttribute('data-request-access', 'write');
+      document.getElementById('tg-widget').appendChild(s);
+    })();
+
+    // ============================================================
+    // SHEET HELPERS
+    // ============================================================
+    function parseDate(str) {
+      if (!str) return null;
+      const s = str.trim();
+      if (/^\d{2}[\/\-]\d{2}[\/\-]\d{4}$/.test(s)) {
+        const [d, m, y] = s.split(/[\/\-]/);
+        return new Date(+y, +m - 1, +d);
+      }
+      const d = new Date(s);
+      return isNaN(d) ? null : d;
+    }
+
+    function daysLeft(endDateStr) {
+      const end = parseDate(endDateStr);
+      if (!end) return null;
+      const now = new Date();
+      now.setHours(0,0,0,0);
+      end.setHours(0,0,0,0);
+      return Math.ceil((end - now) / 86400000);
+    }
+
+    async function fetchSheet() {
+      const url =
+        `https://sheets.googleapis.com/v4/spreadsheets/${CONFIG.SHEET_ID}/values/${CONFIG.SHEET_NAME}!A:Z?key=${CONFIG.API_KEY}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      return (data.values || []).slice(3);
+    }
+
+    // ============================================================
+    // AUTH HANDLER
+    // ============================================================
+    window.onTelegramAuth = async function(user) {
+      sessionStorage.setItem('bongo_user', JSON.stringify(user));
+      await verifyAccess(user);
+    };
+
+    async function verifyAccess(user) {
+      showScreen('checking-screen');
+
+      try {
+        const rows = await fetchSheet();
+        const row = rows.find(r => String(r[1]).trim() === String(user.id));
+
+        if (!row) {
+          showScreen('denied-screen');
+          return;
+        }
+
+        const status = (row[6] || '').trim().toLowerCase();
+        if (status !== 'active') {
+          showScreen('denied-screen');
+          return;
+        }
+
+        currentUser = user;
+        isVerified = true;
+        showScreen('player-screen');
+        initPlayer();
+
+      } catch (err) {
+        console.error(err);
+        alert('Verification failed. Please try again.');
+        showScreen('login-screen');
+      }
+    }
+
+    // ============================================================
+    // CHECK SAVED SESSION
+    // ============================================================
+    (function checkSession() {
+      const saved = sessionStorage.getItem('bongo_user');
+      if (saved) {
+        try {
+          const user = JSON.parse(saved);
+          verifyAccess(user);
+        } catch (e) {
+          showScreen('login-screen');
+        }
+      }
+    })();
+
+    // ============================================================
+    // DESTROY PLAYER
+    // ============================================================
+    function destroyPlayer() {
+      if (currentPlayerType === 'jw' && jwInstance) {
+        try { jwInstance.remove(); } catch(e) {}
+        jwInstance = null;
+      }
+      if (currentPlayerType === 'shaka') {
+        playerInner.innerHTML = '';
+      }
+      if (reconnectInterval) {
+        clearInterval(reconnectInterval);
+        reconnectInterval = null;
+      }
+    }
+
+    // ============================================================
+    // INIT PLAYER
+    // ============================================================
+    async function initPlayer() {
+      const params = new URLSearchParams(location.search);
+      const channelId = params.get('id');
+      if (!channelId) {
+        showError('No channel ID provided');
+        return;
+      }
+
+      try {
+        // 1. Load channel list
+        const chRes = await fetch(CHANNELS_URL);
+        let chText = await chRes.text();
+        if (!chText.trim().startsWith('[')) chText = '[' + chText + ']';
+        const channels = JSON.parse(chText);
+
+        const channel = channels.find(c => String(c.id) === String(channelId));
+        if (!channel) {
+          showError('Channel not found');
+          return;
+        }
+        channelData = channel;
+
+        // 2. Stream URL
+        const urls = [channel.url, channel.url1, channel.url2, channel.url3]
+          .filter(Boolean)
+          .map(u => u.replace('bpk-tv//', 'bpk-tv/'));
+        if (!urls.length) {
+          showError('No stream URL');
+          return;
+        }
+        streamUrl = urls[0];
+
+        // 3. Token fetching
+        let tokenFound = null;
+
+        try {
+          const cRes = await fetch(COOKIE_NEW);
+          const cData = await cRes.json();
+          const failedList = cData.raw?.failed_results || cData.failed_results || [];
+          const match = failedList.find(item => String(item.channel_id) === String(channelId));
+          if (match?.error_details?.final_url) {
+            const m = match.error_details.final_url.match(/__hdnea__=([^&]+)/);
+            if (m) tokenFound = m[1];
+          }
+        } catch(e) { console.warn('New cookie API failed'); }
+
+        if (!tokenFound) {
+          try {
+            const res = await fetch(COOKIE_FALLBACK);
+            const data = await res.json();
+            const entry = Array.isArray(data) ? data.find(i => i.cookie) : null;
+            if (entry && entry.cookie) {
+              const raw = entry.cookie;
+              if (raw.startsWith(COOKIE_NAME + '=')) {
+                tokenFound = raw.substring(COOKIE_NAME.length + 1);
+              }
+            }
+          } catch(e) { console.warn('Fallback cookie API failed'); }
+        }
+
+        if (!tokenFound && channel.cookie && channel.cookie.startsWith(COOKIE_NAME + '=')) {
+          tokenFound = channel.cookie.substring(COOKIE_NAME.length + 1);
+        }
+
+        if (!tokenFound) {
+          showError('No valid token for this channel');
+          return;
+        }
+        token = tokenFound;
+
+        // 4. DRM keys
+        keyId = channel.keyId || null;
+        key = channel.key || null;
+
+        // 5. Update UI
+        const name = channel.name || 'Channel';
+        channelTitle.textContent = name + ' · Premium';
+        document.title = name + ' · LIVE';
+
+        // 6. Start default player (JW)
+        setupJWPlayer();
+
+      } catch (err) {
+        showError('Init error: ' + err.message);
+      }
+    }
+
+    // ============================================================
+    // JW PLAYER
+    // ============================================================
+    function setupJWPlayer() {
+      currentPlayerType = 'jw';
+      destroyPlayer();
+      playerInner.innerHTML = '<div id="myElement"></div>';
+
+      const player = jwplayer('myElement');
+      const drm = (keyId && key) ? { clearkey: { keyId: keyId, key: key } } : null;
+      const isHls = /\.m3u8(\?|$)/i.test(streamUrl);
+
+      // Token injection via XHR
+      if (token) {
+        const origOpen = XMLHttpRequest.prototype.open;
+        XMLHttpRequest.prototype.open = function(method, url, ...args) {
+          if (typeof url === 'string' && url.includes('ping.gif')) return;
+          if (url.includes('jiotvpllive.cdn.jio.com') || url.includes('jiotv.media.jio.com') || url.includes('jiotvmblive.cdn.jio.com')) {
+            if (!url.includes(COOKIE_NAME)) {
+              const sep = url.includes('?') ? '&' : '?';
+              url += `${sep}${COOKIE_NAME}=${token}`;
+            }
+          }
+          arguments[1] = url;
+          origOpen.apply(this, arguments);
+        };
+        const origSetHeader = XMLHttpRequest.prototype.setRequestHeader;
+        XMLHttpRequest.prototype.setRequestHeader = function(header, value) {
+          if (header.toLowerCase() === 'referer') value = REFERRER;
+          if (header.toLowerCase() === 'user-agent') value = USER_AGENT;
+          origSetHeader.call(this, header, value);
+        };
+      }
+
+      player.setup({
+        playlist: [{
+          file: streamUrl,
+          type: isHls ? 'hls' : 'dash',
+          ...(drm && { drm })
+        }],
+        width: '100%',
+        height: '100%',
+        autostart: true,
+        mute: false,
+        stretching: 'exactfit',
+        skin: { name: 'netflix' },
+        controls: true,
+        image: '',
+        title: channelData?.name || 'Channel',
+        description: 'Premium Live TV'
+      });
+
+      // Reconnect on freeze
+      let lastPos = 0, freezeCount = 0, reconnecting = false;
+      function silentRestart() {
+        if (reconnecting) return;
+        reconnecting = true;
+        document.body.classList.add('fade-mask');
+        player.load([{ file: streamUrl }]);
+        player.play();
+        setTimeout(() => {
+          try { player.seek(lastPos); } catch(e) {}
+          reconnecting = false;
+          document.body.classList.remove('fade-mask');
+        }, 250);
+      }
+      player.on('buffer', () => { freezeCount++; if (freezeCount > 2) { freezeCount = 0; silentRestart(); } });
+      player.on('bufferChange', e => { if (e.percent > 5) freezeCount = 0; });
+      player.on('error', e => { console.warn('JW error:', e.message); setTimeout(silentRestart, 200); });
+      reconnectInterval = setInterval(() => {
+        const pos = player.getPosition();
+        if (pos === lastPos) { freezeCount++; if (freezeCount > 3) { freezeCount = 0; silentRestart(); } }
+        else { lastPos = pos; freezeCount = 0; }
+      }, 3000);
+
+      jwInstance = player;
+    }
+
+    // ============================================================
+    // SHAKA PLAYER
+    // ============================================================
+    function setupShakaPlayer() {
+      currentPlayerType = 'shaka';
+      destroyPlayer();
+      playerInner.innerHTML = '';
+      const videoEl = document.createElement('video');
+      videoEl.autoplay = true;
+      videoEl.playsInline = true;
+      videoEl.style.width = '100%';
+      videoEl.style.height = '100%';
+      playerInner.appendChild(videoEl);
+
+      if (typeof shaka === 'undefined') { setLoading('✘ Shaka not loaded'); return; }
+      shaka.polyfill.installAll();
+      if (!shaka.Player.isBrowserSupported()) { setLoading('✘ Shaka not supported'); return; }
+
+      const player = new shaka.Player();
+      player.attach(videoEl).then(() => {
+        new shaka.ui.Overlay(player, playerInner, videoEl);
+        if (keyId && key) {
+          player.configure({ drm: { clearKeys: { [keyId]: key } } });
+        }
+        player.configure({ streaming: { lowLatencyMode: true } });
+        player.getNetworkingEngine().registerRequestFilter((type, request) => {
+          request.headers['Referer'] = REFERRER;
+          request.headers['User-Agent'] = USER_AGENT;
+          if (token && (type === shaka.net.NetworkingEngine.RequestType.MANIFEST ||
+                        type === shaka.net.NetworkingEngine.RequestType.SEGMENT)) {
+            const base = request.uris[0].split('?')[0];
+            const existing = request.uris[0].includes('?') ? request.uris[0].substring(request.uris[0].indexOf('?')) : '';
+            request.uris[0] = base + '?' + COOKIE_NAME + '=' + token + (existing ? '&' + existing.substring(1) : '');
+          }
+        });
+        return player.load(streamUrl);
+      }).then(() => {
+        videoEl.play();
+        document.title = (channelData?.name || 'Channel') + ' · LIVE (Shaka)';
+      }).catch(error => {
+        console.error('Shaka error:', error);
+        setLoading('✘ Shaka error: ' + error.message);
+      });
+    }
+
+    // ============================================================
+    // SWITCH BUTTONS
+    // ============================================================
+    btnJW.addEventListener('click', () => {
+      if (currentPlayerType === 'jw') return;
+      btnJW.classList.add('active');
+      btnShaka.classList.remove('active');
+      setupJWPlayer();
+    });
+    btnShaka.addEventListener('click', () => {
+      if (currentPlayerType === 'shaka') return;
+      btnShaka.classList.add('active');
+      btnJW.classList.remove('active');
+      setupShakaPlayer();
+    });
+
+  
+    
+  </script>
+</body>
+</html>

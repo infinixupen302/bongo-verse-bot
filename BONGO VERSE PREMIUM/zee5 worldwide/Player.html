@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="referrer" content="no-referrer">
+  <title id="title">Bongo Verse Premium Player</title>
+  
+  <!-- JW Player -->
+  <script src="https://content.jwplatform.com/libraries/IDzF9Zmk.js"></script>
+  <!-- HLS.js for fallback -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@0.14.17"></script>
+  <!-- Telegram Widget -->
+  <script src="https://telegram.org/js/telegram-widget.js?22"></script>
+  
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      background: #000;
+      font-family: system-ui, -apple-system, sans-serif;
+      width: 100%; height: 100%; overflow: hidden;
+    }
+
+    /* SCREENS */
+    .screen { display: none; width:100%; height:100vh; position:fixed; top:0; left:0; z-index:100; }
+    .screen.active { display:flex; }
+    .center-screen { justify-content:center; align-items:center; background:#000; }
+
+    .gate-card {
+      width:100%; max-width:400px; background:#1a1a2e; border:1px solid rgba(255,156,0,0.3);
+      border-radius:24px; padding:40px 30px; text-align:center; margin:20px;
+    }
+    .brand-badge {
+      display:inline-block; padding:8px 16px; border-radius:999px;
+      background:rgba(255,156,0,0.15); color:#ff9c00; margin-bottom:20px;
+      font-size:.75rem; font-weight:700; letter-spacing:1px;
+    }
+    .gate-card h1 {
+      font-size:2.2rem; font-weight:800; line-height:1.1; margin-bottom:12px;
+      color:#ff9c00;
+    }
+    .gate-card h1 span { color:#fff; }
+    .gate-card .sub { color:#888; line-height:1.7; margin-bottom:25px; font-size:0.9rem; }
+
+    .loader {
+      width:50px; height:50px; border:4px solid #222; border-top-color:#ff9c00;
+      border-radius:50%; animation:spin .8s linear infinite; margin:20px auto;
+    }
+    @keyframes spin { to { transform:rotate(360deg); } }
+
+    .denied-card {
+      width:100%; max-width:400px; background:#1a1a2e; border:1px solid rgba(255,59,92,0.2);
+      border-radius:20px; padding:35px 25px; text-align:center; margin:20px;
+    }
+    .denied-card h2 { color:#ff3b5c; margin-bottom:10px; font-size:1.8rem; }
+    .denied-card p { color:#888; margin-bottom:18px; }
+    .btn-join {
+      display:inline-block; padding:12px 24px; border-radius:12px;
+      background:linear-gradient(135deg, #ff9c00, #ff6b00); color:#fff;
+      text-decoration:none; font-weight:700; transition:0.2s;
+    }
+    .btn-join:hover { transform:scale(1.03); }
+
+    #playerContainer {
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: #000;
+    }
+    #playerInner {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000;
+    }
+    #playerInner video {
+      width: 100%; height: 100%; object-fit: contain; background: #000;
+    }
+    .topbar {
+      position: fixed; top: 0; left: 0; right: 0;
+      padding: 12px 20px;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.85), transparent);
+      color: #fff; z-index: 100;
+      display: flex; justify-content: space-between; align-items: center;
+      transition: opacity 0.35s ease;
+    }
+    .topbar.hidden { opacity: 0; pointer-events: none; }
+    .back-btn {
+      background: rgba(255,255,255,0.15); border: none; color: #fff;
+      border-radius: 50%; width: 36px; height: 36px; font-size: 1.1rem;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      touch-action: manipulation;
+    }
+    .channel-name { font-weight: 700; font-size: 1rem; }
+    .loading-msg {
+      color: #fff; text-align: center; padding-top: 40%; font-size: 1.1rem;
+    }
+    .jw-wrapper, .jw-controls, .jw-controlbar { z-index: 10 !important; }
+    .jw-video, .jw-media {
+      width: 100% !important; height: 100% !important; object-fit: contain !important;
+    }
+
+    /* Quality Selector */
+    .quality-bar {
+      position: fixed; bottom: 80px; right: 20px; z-index: 50;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .quality-btn {
+      background: rgba(0,0,0,0.8); border: 1px solid rgba(255,255,255,0.15);
+      color: #aaa; border-radius: 6px; padding: 4px 12px;
+      font-size: 0.65rem; cursor: pointer; transition: 0.2s;
+      font-weight: 600; backdrop-filter: blur(8px);
+    }
+    .quality-btn:hover { background: rgba(255,255,255,0.1); color: #fff; }
+    .quality-btn.active { background: rgba(255,156,0,0.2); border-color: #ff9c00; color: #ff9c00; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: rgba(255,59,92,0.9); color: #fff; padding: 8px 20px;
+      border-radius: 30px; font-size: 0.8rem; font-weight: 500;
+      z-index: 200; opacity: 0; transition: opacity 0.3s; pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <!-- ===== LOGIN SCREEN ===== -->
+  <div class="screen center-screen active" id="login-screen">
+    <div class="gate-card">
+      <div class="brand-badge">🔐 PREMIUM ACCESS</div>
+      <h1>BONGO <span>VERSE</span></h1>
+      <p class="sub">Premium streaming requires membership verification.</p>
+      <div id="tg-widget"></div>
+    </div>
+  </div>
+
+  <!-- ===== CHECKING SCREEN ===== -->
+  <div class="screen center-screen" id="checking-screen">
+    <div style="text-align:center;">
+      <div class="loader"></div>
+      <p style="color:#888;margin-top:15px;">Verifying your access...</p>
+    </div>
+  </div>
+
+  <!-- ===== DENIED SCREEN ===== -->
+  <div class="screen center-screen" id="denied-screen">
+    <div class="denied-card">
+      <h2>⛔ NOT A MEMBER</h2>
+      <p>You're not on our premium list. Join now for instant access.</p>
+      <a href="https://telegram.me/anno3029/share/url?text=Hii,%20I%20Want%20To%20Join%20Premium%20Channel"
+         target="_blank" class="btn-join">
+        JOIN PREMIUM
+      </a>
+    </div>
+  </div>
+
+  <!-- ===== PLAYER SCREEN ===== -->
+  <div class="screen" id="player-screen" style="display:none;">
+    <div class="topbar" id="topbar">
+      <button class="back-btn" id="backBtn">←</button>
+      <span class="channel-name" id="channelTitle">Loading…</span>
+      <span style="width:36px;"></span>
+    </div>
+    <div id="playerContainer">
+      <div id="playerInner">
+        <div class="loading-msg" id="loadingMsg">⏳ Loading stream…</div>
+      </div>
+    </div>
+    <!-- Quality Selector -->
+    <div class="quality-bar" id="qualityBar" style="display:none;">
+      <button class="quality-btn active" data-quality="auto">Auto</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ============================================================
+    // CONFIG
+    // ============================================================
+    const CONFIG = {
+      BOT_USERNAME: 'anno3029_bot',
+      SHEET_ID: '1SHkWYfQ3MTB2bHdjsbYFM9mF35v0UTYljvGXU4vRRxU',
+      API_KEY: 'AIzaSyAYAvAYYLotYyU6Qj24Y0-5qDEtxAF4_nM',
+      SHEET_NAME: 'Sheet1',
+      ADMIN_IDS: [1638479151]
+    };
+
+    // JW Player License Key
+    jwplayer.key = 'Khpp2dHxlBJHC8MCmLnBuV2jK/DwDnJMniwF6EO9HC/riJ712ZmbHg==';
+
+    // ============================================================
+    // SCREEN HELPERS
+    // ============================================================
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove('show'), 4000);
+    }
+
+    // ============================================================
+    // TELEGRAM WIDGET
+    // ============================================================
+    (function injectWidget() {
+      const s = document.createElement('script');
+      s.src = 'https://telegram.org/js/telegram-widget.js?22';
+      s.setAttribute('data-telegram-login', CONFIG.BOT_USERNAME);
+      s.setAttribute('data-size', 'large');
+      s.setAttribute('data-radius', '10');
+      s.setAttribute('data-onauth', 'onTelegramAuth(user)');
+      s.setAttribute('data-request-access', 'write');
+      document.getElementById('tg-widget').appendChild(s);
+    })();
+
+    // ============================================================
+    // SHEET HELPERS
+    // ============================================================
+    async function fetchSheet() {
+      const url =
+        `https://sheets.googleapis.com/v4/spreadsheets/${CONFIG.SHEET_ID}/values/${CONFIG.SHEET_NAME}!A:Z?key=${CONFIG.API_KEY}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      return (data.values || []).slice(3);
+    }
+
+    // ============================================================
+    // AUTH HANDLER
+    // ============================================================
+    window.onTelegramAuth = async function(user) {
+      sessionStorage.setItem('bongo_user', JSON.stringify(user));
+      await verifyAccess(user);
+    };
+
+    async function verifyAccess(user) {
+      showScreen('checking-screen');
+
+      try {
+        const rows = await fetchSheet();
+        const row = rows.find(r => String(r[1]).trim() === String(user.id));
+
+        if (!row) {
+          showScreen('denied-screen');
+          return;
+        }
+
+        const status = (row[6] || '').trim().toLowerCase();
+        if (status !== 'active') {
+          showScreen('denied-screen');
+          return;
+        }
+
+        const playerScreen = document.getElementById('player-screen');
+        playerScreen.style.display = 'block';
+        showScreen('player-screen');
+        initPlayer();
+
+      } catch (err) {
+        console.error(err);
+        showToast('Verification failed. Please try again.');
+        showScreen('login-screen');
+      }
+    }
+
+    // ============================================================
+    // CHECK SAVED SESSION
+    // ============================================================
+    (function checkSession() {
+      const saved = sessionStorage.getItem('bongo_user');
+      if (saved) {
+        try {
+          const user = JSON.parse(saved);
+          verifyAccess(user);
+        } catch (e) {
+          showScreen('login-screen');
+        }
+      }
+    })();
+
+    // ============================================================
+    // PLAYER INIT
+    // ============================================================
+    let currentPlayer = null;
+    let currentPlayerType = null;
+    let qualityLevels = [];
+    let hlsInstance = null;
+    let videoElement = null;
+    let isUsingJW = true;
+
+    function initPlayer() {
+      const params = new URLSearchParams(location.search);
+      const streamUrl = params.get('url');
+      const channelName = params.get('name') || 'Channel';
+
+      if (!streamUrl) {
+        document.getElementById('loadingMsg').innerHTML =
+          '<span style="color:#ff5555;">❌ No stream URL provided</span>';
+        return;
+      }
+
+      document.getElementById('channelTitle').textContent = channelName;
+      document.title = channelName + ' · Premium';
+
+      // Back button
+      document.getElementById('backBtn').addEventListener('click', () => {
+        try {
+          const inFs = document.fullscreenElement || document.webkitFullscreenElement;
+          if (inFs) {
+            const exit = document.exitFullscreen || document.webkitExitFullscreen;
+            if (exit) { exit.call(document).finally(() => history.back()); return; }
+          }
+        } catch (_) {}
+        history.back();
+      });
+
+      // Detect stream type
+      const isHLS = /\.m3u8(\?|$)/i.test(streamUrl);
+      const isDASH = /\.mpd(\?|$)/i.test(streamUrl);
+
+      // Try JW Player first for DASH, fallback to HLS.js for HLS
+      if (isDASH || !isHLS) {
+        initJWPlayer(streamUrl, channelName);
+      } else {
+        initHLSPlayer(streamUrl, channelName);
+      }
+    }
+
+    // ============================================================
+    // JW PLAYER (DASH)
+    // ============================================================
+    function initJWPlayer(streamUrl, channelName) {
+      isUsingJW = true;
+      const topbar = document.getElementById('topbar');
+      const playerInner = document.getElementById('playerInner');
+      playerInner.innerHTML = '<div id="jwElement"></div>';
+
+      const player = jwplayer('jwElement');
+      currentPlayer = player;
+      currentPlayerType = 'jw';
+
+      // Detect if it's HLS or DASH
+      const isHLS = /\.m3u8(\?|$)/i.test(streamUrl);
+      const type = isHLS ? 'hls' : 'dash';
+
+      player.setup({
+        playlist: [{ file: streamUrl, type: type }],
+        width: '100%',
+        height: '100%',
+        autostart: true,
+        stretching: 'exactfit',
+        skin: { name: 'netflix' },
+        controls: true,
+        mute: false
+      });
+
+      // Handle quality levels
+      player.on('levelsChanged', () => {
+        const levels = player.getQualityLevels();
+        if (levels && levels.length > 0) {
+          qualityLevels = levels;
+          buildQualityMenu(levels);
+        }
+      });
+
+      // Resize
+      let resizeTimer;
+      function syncSize() {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+          if (player.resize) player.resize(window.innerWidth, window.innerHeight);
+        }, 150);
+      }
+      window.addEventListener('resize', syncSize);
+      window.addEventListener('orientationchange', syncSize);
+
+      // Fullscreen
+      player.on('fullscreen', evt => {
+        topbar.classList.toggle('hidden', evt.fullscreen);
+        if (!evt.fullscreen) syncSize();
+      });
+
+      ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => {
+        document.addEventListener(ev, () => {
+          const inFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+          topbar.classList.toggle('hidden', inFs);
+          if (!inFs) syncSize();
+        });
+      });
+
+      // Freeze recovery
+      let lastPos = -1, freezeCount = 0;
+      let freezeInterval = setInterval(() => {
+        if (player.getState() !== 'playing') { freezeCount = 0; return; }
+        const pos = player.getPosition();
+        if (pos === lastPos) {
+          freezeCount++;
+          if (freezeCount > 4) {
+            showToast('Stream frozen, reloading...');
+            player.load([{ file: streamUrl + '?t=' + Date.now(), type: type }]);
+            player.play();
+            freezeCount = 0;
+            lastPos = -1;
+          }
+        } else {
+          lastPos = pos;
+          freezeCount = 0;
+        }
+      }, 3000);
+
+      // Error recovery
+      let errorRetries = 0, MAX_RETRIES = 5;
+      player.on('error', err => {
+        console.error('JW Error:', err.message);
+        if (errorRetries < MAX_RETRIES) {
+          errorRetries++;
+          const delay = Math.min(2000 * errorRetries, 10000);
+          showToast(`Retrying (${errorRetries}/${MAX_RETRIES})...`);
+          setTimeout(() => {
+            player.load([{ file: streamUrl + '?retry=' + errorRetries, type: type }]);
+            player.play();
+          }, delay);
+        } else {
+          showToast('❌ Stream unavailable. Try refreshing.');
+          // Fallback to HLS.js if possible
+          if (isHLS) {
+            showToast('Switching to HLS.js fallback...');
+            initHLSPlayer(streamUrl, channelName);
+          }
+        }
+      });
+
+      player.on('ready', () => {
+        errorRetries = 0;
+        const msg = document.getElementById('loadingMsg');
+        if (msg) msg.remove();
+      });
+
+      // Store cleanup
+      window._cleanup = () => {
+        clearInterval(freezeInterval);
+        try { player.remove(); } catch(e) {}
+      };
+    }
+
+    // ============================================================
+    // HLS.JS PLAYER (HLS)
+    // ============================================================
+    function initHLSPlayer(streamUrl, channelName) {
+      isUsingJW = false;
+      const playerInner = document.getElementById('playerInner');
+      playerInner.innerHTML = '';
+
+      // Create video element
+      videoElement = document.createElement('video');
+      videoElement.setAttribute('playsinline', '');
+      videoElement.setAttribute('autoplay', '');
+      videoElement.style.width = '100%';
+      videoElement.style.height = '100%';
+      videoElement.style.objectFit = 'contain';
+      videoElement.style.background = '#000';
+      playerInner.appendChild(videoElement);
+
+      if (typeof Hls === 'undefined') {
+        showToast('HLS.js not loaded, falling back to native');
+        videoElement.src = streamUrl;
+        videoElement.play().catch(() => {});
+        return;
+      }
+
+      if (!Hls.isSupported()) {
+        showToast('HLS not supported, trying native playback');
+        videoElement.src = streamUrl;
+        videoElement.play().catch(() => {});
+        return;
+      }
+
+      const hls = new Hls({
+        enableWorker: true,
+        lowLatencyMode: true,
+        backBufferLength: 30,
+        maxBufferLength: 20,
+        manifestLoadingTimeOut: 15000,
+        levelLoadingTimeOut: 15000,
+        fragLoadingTimeOut: 20000,
+        manifestLoadingMaxRetry: 5,
+        levelLoadingMaxRetry: 5,
+        fragLoadingMaxRetry: 6
+      });
+
+      hlsInstance = hls;
+      hls.attachMedia(videoElement);
+      hls.loadSource(streamUrl);
+
+      hls.on(Hls.Events.MANIFEST_PARSED, (event, data) => {
+        const levels = hls.levels || [];
+        qualityLevels = levels.map((l, i) => ({ index: i, height: l.height, bitrate: l.bitrate }));
+        buildQualityMenu(qualityLevels);
+        videoElement.play().catch(() => {});
+        const msg = document.getElementById('loadingMsg');
+        if (msg) msg.remove();
+      });
+
+      hls.on(Hls.Events.LEVEL_SWITCHED, (event, data) => {
+        const level = hls.levels[data.level];
+        if (level) {
+          document.querySelectorAll('.quality-btn').forEach(b => {
+            b.classList.toggle('active', parseInt(b.dataset.quality) === data.level);
+          });
+        }
+      });
+
+      hls.on(Hls.Events.ERROR, (event, data) => {
+        if (!data.fatal) return;
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+          showToast('Network error, retrying...');
+          try { hls.startLoad(); } catch(e) {}
+        } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+          showToast('Media error, recovering...');
+          try { hls.recoverMediaError(); } catch(e) {}
+        } else {
+          showToast('Stream error, please refresh');
+        }
+      });
+
+      // Store cleanup
+      window._cleanup = () => {
+        if (hls) {
+          try { hls.stopLoad(); hls.detachMedia(); hls.destroy(); } catch(e) {}
+        }
+        try { videoElement.pause(); } catch(e) {}
+      };
+    }
+
+    // ============================================================
+    // QUALITY MENU
+    // ============================================================
+    function buildQualityMenu(levels) {
+      const bar = document.getElementById('qualityBar');
+      bar.innerHTML = '';
+      bar.style.display = 'flex';
+
+      // Auto button
+      const autoBtn = document.createElement('button');
+      autoBtn.className = 'quality-btn active';
+      autoBtn.dataset.quality = 'auto';
+      autoBtn.textContent = 'Auto';
+      autoBtn.addEventListener('click', () => setQuality('auto'));
+      bar.appendChild(autoBtn);
+
+      // Level buttons (sorted by height descending)
+      const sorted = [...levels].sort((a, b) => (b.height || 0) - (a.height || 0));
+      sorted.forEach((level, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'quality-btn';
+        const height = level.height || 0;
+        const label = height ? `${height}p` : `${Math.round((level.bitrate || 0) / 1000)}k`;
+        btn.dataset.quality = level.index !== undefined ? level.index : idx;
+        btn.textContent = label;
+        btn.addEventListener('click', () => setQuality(btn.dataset.quality));
+        bar.appendChild(btn);
+      });
+    }
+
+    function setQuality(value) {
+      document.querySelectorAll('.quality-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.quality === String(value));
+      });
+
+      if (isUsingJW && currentPlayer) {
+        if (value === 'auto') {
+          currentPlayer.setCurrentQuality(-1);
+        } else {
+          const idx = parseInt(value);
+          if (!isNaN(idx) && idx >= 0) {
+            currentPlayer.setCurrentQuality(idx);
+          }
+        }
+        showToast(value === 'auto' ? 'Quality: Auto' : `Quality: ${value}`);
+      } else if (hlsInstance) {
+        if (value === 'auto') {
+          hlsInstance.currentLevel = -1;
+          hlsInstance.nextLevel = -1;
+        } else {
+          const idx = parseInt(value);
+          if (!isNaN(idx) && idx >= 0) {
+            hlsInstance.currentLevel = idx;
+            hlsInstance.nextLevel = idx;
+          }
+        }
+        showToast(value === 'auto' ? 'Quality: Auto' : `Quality: ${value}`);
+      } else if (videoElement) {
+        // Native HLS - can't control quality
+        showToast('Native HLS - quality controlled by device');
+      }
+    }
+
+    // ============================================================
+    // CLEANUP ON UNLOAD
+    // ============================================================
+    window.addEventListener('beforeunload', () => {
+      if (window._cleanup) window._cleanup();
+    });
+  </script>
+</body>
+</html>

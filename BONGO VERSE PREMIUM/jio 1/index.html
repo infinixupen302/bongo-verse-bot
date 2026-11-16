@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes" />
+    <title>Bongo Verse Premium TV</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <script src="https://telegram.org/js/telegram-widget.js?22"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        :root {
+            --c1: #ff1ad9;
+            --c2: #ff4da6;
+            --c3: #00e0ff;
+            --bg: #03000d;
+            --card-bg: #0d0a1f;
+            --glass: rgba(18, 16, 45, 0.7);
+            --border: rgba(255, 26, 217, 0.3);
+            --text: #f0e6ff;
+            --muted: #9d8abf;
+            --radius: 24px;
+            --gold: #f5c842;
+            --green: #00e096;
+            --red: #ff3b5c;
+        }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', system-ui, sans-serif;
+            min-height: 100vh;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow-x: hidden;
+        }
+        .app {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 1rem;
+        }
+
+        /* SCREENS */
+        .screen {
+            display: none;
+            min-height: 100vh;
+            width: 100%;
+        }
+        .screen.active {
+            display: flex;
+        }
+        .center-screen {
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        /* GATE / LOGIN */
+        .gate-card {
+            width: 100%;
+            max-width: 430px;
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 45px 35px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+        }
+        .brand-badge {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 999px;
+            background: rgba(245, 200, 66, 0.1);
+            color: var(--gold);
+            margin-bottom: 25px;
+            font-size: .75rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+        .gate-card h1 {
+            font-size: 2.8rem;
+            font-weight: 800;
+            line-height: 1.1;
+            margin-bottom: 15px;
+            background: linear-gradient(135deg, var(--c1), var(--c3));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .gate-card h1 span {
+            color: var(--gold);
+            -webkit-text-fill-color: var(--gold);
+        }
+        .gate-card .sub {
+            color: var(--muted);
+            line-height: 1.7;
+            margin-bottom: 30px;
+            font-size: 0.95rem;
+        }
+        .loader {
+            width: 60px;
+            height: 60px;
+            border: 4px solid #222;
+            border-top-color: var(--c1);
+            border-radius: 50%;
+            animation: spin .8s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* DENIED */
+        .denied-card {
+            width: 100%;
+            max-width: 420px;
+            background: var(--card-bg);
+            border: 1px solid rgba(255, 59, 92, 0.2);
+            border-radius: 20px;
+            padding: 40px;
+            text-align: center;
+        }
+        .denied-card h2 {
+            color: var(--red);
+            margin-bottom: 10px;
+            font-size: 2rem;
+        }
+        .denied-card p {
+            color: var(--muted);
+            margin-bottom: 20px;
+        }
+        .btn-join {
+            display: inline-block;
+            padding: 14px 28px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--c1), var(--c2));
+            color: #fff;
+            text-decoration: none;
+            font-weight: 700;
+            transition: 0.2s;
+            box-shadow: 0 0 30px rgba(255, 26, 217, 0.3);
+        }
+        .btn-join:hover {
+            transform: scale(1.03);
+            box-shadow: 0 0 45px rgba(255, 26, 217, 0.5);
+        }
+
+        /* APP HEADER */
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.8rem 1.5rem;
+            background: var(--glass);
+            border: 1px solid var(--border);
+            border-radius: 60px;
+            backdrop-filter: blur(12px);
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .topbar-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .live-dot {
+            width: 10px;
+            height: 10px;
+            background: var(--green);
+            border-radius: 50%;
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0%,
+            100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(0.8); }
+        }
+        .topbar-brand {
+            font-weight: 800;
+            font-size: 1.4rem;
+            background: linear-gradient(135deg, var(--c1), var(--c3));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .role-badge {
+            padding: 6px 16px;
+            border-radius: 999px;
+            background: rgba(245, 200, 66, 0.12);
+            color: var(--gold);
+            font-size: 0.75rem;
+            font-weight: 700;
+            border: 1px solid rgba(245, 200, 66, 0.2);
+        }
+        .topbar-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .logout-btn {
+            background: rgba(255, 59, 92, 0.15);
+            border: 1px solid rgba(255, 59, 92, 0.2);
+            color: var(--red);
+            border-radius: 30px;
+            padding: 6px 16px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.2s;
+        }
+        .logout-btn:hover {
+            background: rgba(255, 59, 92, 0.25);
+        }
+
+        /* WELCOME STRIP */
+        .welcome-strip {
+            background: linear-gradient(135deg, rgba(255, 26, 217, 0.08), rgba(0, 224, 255, 0.05));
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 24px 28px;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .welcome-strip h2 {
+            font-size: 1.8rem;
+            font-weight: 700;
+        }
+        .welcome-strip h2 span {
+            color: var(--c1);
+        }
+        .sub-info-box {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px 20px;
+            min-width: 200px;
+        }
+        .sub-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+            gap: 20px;
+        }
+        .sub-row:last-child {
+            margin-bottom: 0;
+        }
+        .sub-lbl {
+            color: var(--muted);
+            font-size: 0.8rem;
+        }
+        .sub-val {
+            font-weight: 600;
+        }
+
+        /* CHANNEL GRID */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+            gap: 1rem;
+        }
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 1rem 0.5rem 0.8rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            cursor: pointer;
+            transition: 0.3s;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+            animation: fadeUp 0.4s ease;
+        }
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            border-color: var(--c1);
+            box-shadow: 0 12px 30px rgba(255, 26, 217, 0.2);
+        }
+        .card-logo {
+            width: 80px;
+            height: 80px;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 0.6rem;
+            overflow: hidden;
+        }
+        .card-logo img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+        .card-name {
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-align: center;
+            color: var(--text);
+            word-break: break-word;
+            line-height: 1.2;
+        }
+        .card-badge {
+            margin-top: 4px;
+            display: flex;
+            gap: 4px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .hd-badge {
+            background: #e12d4a;
+            color: white;
+            font-size: 0.6rem;
+            font-weight: 800;
+            padding: 2px 6px;
+            border-radius: 30px;
+            letter-spacing: 0.5px;
+        }
+        .cat-mini {
+            background: rgba(255, 255, 255, 0.1);
+            color: #b8c4ff;
+            font-size: 0.6rem;
+            padding: 2px 6px;
+            border-radius: 30px;
+        }
+        .empty {
+            grid-column: 1/-1;
+            text-align: center;
+            padding: 2rem;
+            color: var(--muted);
+        }
+
+        /* SEARCH & CATEGORIES */
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+            flex-wrap: wrap;
+        }
+        .search-box {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            border-radius: 50px;
+            padding: 0.4rem 1.2rem;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            backdrop-filter: blur(10px);
+            flex: 1;
+            min-width: 150px;
+        }
+        .search-box i {
+            color: var(--muted);
+        }
+        .search-box input {
+            background: transparent;
+            border: none;
+            outline: none;
+            color: white;
+            font-size: 0.9rem;
+            width: 100%;
+            min-width: 80px;
+        }
+        .search-box input::placeholder {
+            color: #5e668a;
+        }
+
+        .cat-shell {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            border-radius: 40px;
+            padding: 0.7rem 1rem;
+            margin-bottom: 1.5rem;
+            backdrop-filter: blur(12px);
+        }
+        .cats {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 0.5rem;
+        }
+        .cat-chip {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--muted);
+            border-radius: 40px;
+            padding: 0.4rem 1rem;
+            font-size: 0.8rem;
+            cursor: pointer;
+            font-weight: 500;
+            transition: 0.2s;
+        }
+        .cat-chip:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+        .cat-chip.active {
+            background: var(--c1);
+            color: white;
+            border-color: var(--c1);
+            box-shadow: 0 0 12px var(--c1);
+        }
+        .toggle-cat {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--muted);
+            border-radius: 40px;
+            padding: 0.3rem 1rem;
+            font-size: 0.75rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+        .toggle-cat:hover {
+            color: white;
+            border-color: var(--c1);
+        }
+
+        .search-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+        }
+        .search-row .search-box {
+            flex: 1;
+            min-width: 180px;
+        }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            .topbar {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 8px;
+            }
+            .topbar-right {
+                justify-content: space-between;
+            }
+            .welcome-strip {
+                flex-direction: column;
+            }
+            .gate-card {
+                padding: 30px 20px;
+            }
+            .gate-card h1 {
+                font-size: 2.2rem;
+            }
+        }
+        @media (max-width: 480px) {
+            .grid {
+                grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+                gap: 0.7rem;
+            }
+            .app {
+                padding: 0.5rem;
+            }
+            .topbar {
+                padding: 0.6rem 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== LOGIN SCREEN ===== -->
+    <div class="screen center-screen active" id="login-screen">
+        <div class="gate-card">
+            <div class="brand-badge">🔐 PREMIUM ACCESS</div>
+            <h1>BONGO <span>VERSE</span></h1>
+            <p class="sub">
+                To start watching, Kindly Login With the ID in which 
+                You've Acess . Only Verified members can acess the stream
+            </p>
+            <p>
+                If you don't have acess then message  here : <a href="https://telegram.me/anno3029/share/url?text=Hii,%20I%20Want%20To%20Join%20Premium%20Channel"><B>click to message</B></a>
+            </p>
+            <div id="tg-widget"></div>
+        </div>
+    </div>
+
+    <!-- ===== CHECKING SCREEN ===== -->
+    <div class="screen center-screen" id="checking-screen">
+        <div class="loader"></div>
+        <p style="margin-top:20px;color:var(--muted);">Verifying your access...</p>
+    </div>
+
+    <!-- ===== DENIED SCREEN ===== -->
+    <div class="screen center-screen" id="denied-screen">
+        <div class="denied-card">
+            <h2>⛔ NOT A MEMBER</h2>
+            <p>
+                You're not on our premium list.<br />
+                Click below to join and get instant access.
+            </p>
+            <a href="https://telegram.me/anno3029/share/url?text=Hii,%20I%20Want%20To%20Join%20Premium%20Channel"
+               target="_blank" class="btn-join">
+                <i class="fab fa-telegram"></i> JOIN PREMIUM
+            </a>
+        </div>
+    </div>
+
+    <!-- ===== APP SCREEN ===== -->
+    <div class="screen" id="app-screen">
+        <div class="app">
+            <!-- Topbar -->
+            <div class="topbar">
+                <div class="topbar-left">
+                    <div class="live-dot"></div>
+                    <div class="topbar-brand">BONGO VERSE</div>
+                    <span class="role-badge" id="role-badge">MEMBER</span>
+                </div>
+                <div class="topbar-right">
+                    <span style="font-size:0.8rem;color:var(--muted);" id="member-name-display">👤 Member</span>
+                    <button class="logout-btn" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Logout</button>
+                </div>
+            </div>
+
+            <!-- Welcome -->
+            <div class="welcome-strip">
+                <div>
+                    <h2>WELCOME, <span id="member-name">MEMBER</span></h2>
+                    <p style="margin-top:6px;color:#aaa;font-size:0.9rem;">Your premium access is active.</p>
+                </div>
+                <div class="sub-info-box">
+                    <div class="sub-row">
+                        <span class="sub-lbl">EXPIRES</span>
+                        <span class="sub-val" id="expiry-date">--</span>
+                    </div>
+                    <div class="sub-row">
+                        <span class="sub-lbl">DAYS LEFT</span>
+                        <span class="sub-val" id="days-left">--</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Search Bar -->
+            <div class="search-row">
+                <div class="search-box">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="searchInput" placeholder="Search channels...">
+                </div>
+            </div>
+
+            <!-- Categories -->
+            <div class="cat-shell">
+                <div class="cats" id="categories"></div>
+                <button class="toggle-cat" id="toggleCat"><i class="fas fa-layer-group"></i> <span id="toggleText">Expand</span></button>
+            </div>
+
+            <!-- Channel Grid -->
+            <div class="grid" id="channelGrid"></div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // CONFIG
+        // ============================================================
+        const CONFIG = {
+            BOT_USERNAME: 'bv_liveTV_bot',
+            SHEET_ID: '1SHkWYfQ3MTB2bHdjsbYFM9mF35v0UTYljvGXU4vRRxU',
+            API_KEY: 'AIzaSyAYAvAYYLotYyU6Qj24Y0-5qDEtxAF4_nM',
+            SHEET_NAME: 'Sheet1',
+            ADMIN_IDS: [1638479151]
+        };
+
+        const CHANNELS_API = 'https://jtvxweb.pages.dev/jstr4web.json';
+
+        // ============================================================
+        // STATE
+        // ============================================================
+        let channels = [];
+        let filtered = [];
+        let bookmarks = JSON.parse(localStorage.getItem('bongoverse_bm') || '[]');
+        let activeCat = 'All';
+        let catsExpanded = false;
+        let currentUser = null;
+
+        // ============================================================
+        // DOM REFS
+        // ============================================================
+        const grid = document.getElementById('channelGrid');
+        const catDiv = document.getElementById('categories');
+        const search = document.getElementById('searchInput');
+        const toggleBtn = document.getElementById('toggleCat');
+        const toggleText = document.getElementById('toggleText');
+
+        // ============================================================
+        // SCREEN HELPERS
+        // ============================================================
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        // ============================================================
+        // TELEGRAM WIDGET
+        // ============================================================
+        (function injectWidget() {
+            const s = document.createElement('script');
+            s.src = 'https://telegram.org/js/telegram-widget.js?22';
+            s.setAttribute('data-telegram-login', CONFIG.BOT_USERNAME);
+            s.setAttribute('data-size', 'large');
+            s.setAttribute('data-radius', '10');
+            s.setAttribute('data-onauth', 'onTelegramAuth(user)');
+            s.setAttribute('data-request-access', 'write');
+            document.getElementById('tg-widget').appendChild(s);
+        })();
+
+        // ============================================================
+        // SHEET HELPERS
+        // ============================================================
+        function parseDate(str) {
+            if (!str) return null;
+            const s = str.trim();
+            if (/^\d{2}[\/\-]\d{2}[\/\-]\d{4}$/.test(s)) {
+                const [d, m, y] = s.split(/[\/\-]/);
+                return new Date(+y, +m - 1, +d);
+            }
+            const d = new Date(s);
+            return isNaN(d) ? null : d;
+        }
+
+        function daysLeft(endDateStr) {
+            const end = parseDate(endDateStr);
+            if (!end) return null;
+            const now = new Date();
+            now.setHours(0, 0, 0, 0);
+            end.setHours(0, 0, 0, 0);
+            return Math.ceil((end - now) / 86400000);
+        }
+
+        function formatDate(str) {
+            const d = parseDate(str);
+            if (!d) return '—';
+            return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+        }
+
+        async function fetchSheet() {
+            const url =
+                `https://sheets.googleapis.com/v4/spreadsheets/${CONFIG.SHEET_ID}/values/${CONFIG.SHEET_NAME}!A:Z?key=${CONFIG.API_KEY}`;
+            const res = await fetch(url);
+            const data = await res.json();
+            return (data.values || []).slice(3);
+        }
+
+        // ============================================================
+        // AUTH HANDLER
+        // ============================================================
+        window.onTelegramAuth = async function(user) {
+            sessionStorage.setItem('bongo_user', JSON.stringify(user));
+            await verifyAccess(user);
+        };
+
+        async function verifyAccess(user) {
+            showScreen('checking-screen');
+
+            try {
+                const rows = await fetchSheet();
+                const row = rows.find(r => String(r[1]).trim() === String(user.id));
+
+                if (!row) {
+                    showScreen('denied-screen');
+                    return;
+                }
+
+                const status = (row[6] || '').trim().toLowerCase();
+                if (status !== 'active') {
+                    showScreen('denied-screen');
+                    return;
+                }
+
+                const endDate = row[5] || '';
+                const memberName = (row[2] || user.first_name || 'MEMBER').toUpperCase();
+
+                // Store user
+                currentUser = user;
+
+                // Update UI
+                document.getElementById('member-name').textContent = memberName;
+                document.getElementById('member-name-display').textContent = '👤 ' + memberName;
+                document.getElementById('expiry-date').textContent = formatDate(endDate);
+                document.getElementById('days-left').textContent = daysLeft(endDate) + ' days';
+
+                if (CONFIG.ADMIN_IDS.includes(user.id)) {
+                    document.getElementById('role-badge').textContent = 'ADMIN';
+                }
+
+                showScreen('app-screen');
+
+                // Load channels
+                await loadChannels();
+
+            } catch (err) {
+                console.error(err);
+                alert('Verification failed. Please try again.');
+                showScreen('login-screen');
+            }
+        }
+
+        // ============================================================
+        // LOGOUT
+        // ============================================================
+        document.getElementById('logoutBtn').addEventListener('click', function() {
+            sessionStorage.removeItem('bongo_user');
+            currentUser = null;
+            showScreen('login-screen');
+            grid.innerHTML = '';
+            catDiv.innerHTML = '';
+        });
+
+        // ============================================================
+        // CHECK SAVED SESSION
+        // ============================================================
+        (function checkSession() {
+            const saved = sessionStorage.getItem('bongo_user');
+            if (saved) {
+                try {
+                    const user = JSON.parse(saved);
+                    verifyAccess(user);
+                } catch (e) {
+                    showScreen('login-screen');
+                }
+            }
+        })();
+
+        // ============================================================
+        // CHANNEL LOGIC (from index_ORG)
+        // ============================================================
+        async function loadChannels() {
+            try {
+                const res = await fetch(CHANNELS_API);
+                let text = await res.text();
+                if (!text.trim().startsWith('[')) text = '[' + text + ']';
+                channels = JSON.parse(text);
+                renderCategories();
+                filterAndRender();
+            } catch (e) {
+                console.error('Load channels error:', e);
+                grid.innerHTML = '<div class="empty">⚠️ Could not load channels. Please refresh.</div>';
+            }
+        }
+
+        function extractCategories() {
+            const set = new Set();
+            channels.forEach(c => { if (c.category) set.add(c.category.trim()); });
+            return ['All', ...Array.from(set).sort()];
+        }
+
+        function renderCategories() {
+            const allCats = extractCategories();
+            const visible = catsExpanded ? allCats : allCats.slice(0, 1);
+            catDiv.innerHTML = visible.map(cat =>
+                `<span class="cat-chip ${activeCat === cat ? 'active' : ''}" data-cat="${cat}">${cat}</span>`
+            ).join('');
+            document.querySelectorAll('.cat-chip').forEach(chip => {
+                chip.addEventListener('click', () => {
+                    activeCat = chip.dataset.cat;
+                    renderCategories();
+                    filterAndRender();
+                });
+            });
+            toggleText.textContent = catsExpanded ? 'Show less' : 'Expand';
+        }
+
+        toggleBtn.onclick = () => {
+            catsExpanded = !catsExpanded;
+            renderCategories();
+        };
+
+        function filterAndRender() {
+            if (!channels.length) return;
+            let query = search ? search.value.trim().toLowerCase() : '';
+            let temp = [...channels];
+            if (activeCat !== 'All') {
+                temp = temp.filter(c => c.category === activeCat);
+            }
+            if (query) temp = temp.filter(c => c.name?.toLowerCase().includes(query));
+            filtered = temp;
+            renderGrid(temp);
+        }
+
+        function renderGrid(list) {
+            let html = '';
+            list.forEach(ch => {
+                const chId = ch.id || ch.name;
+                const bookmarked = bookmarks.includes(chId);
+                const logo = ch.logo || 'https://via.placeholder.com/80?text=📺';
+                const hasHD = ch.mpd && (ch.mpd.includes('HD') || ch.mpd.includes('1080') || ch.mpd.includes('720'));
+                html += `
+                    <div class="card" data-id="${chId}" data-name="${ch.name || ''}">
+                        <span class="bookmark-icon ${bookmarked ? 'active' : ''}" data-id="${chId}" style="position:absolute;top:8px;right:10px;color:${bookmarked ? '#fbbf24' : '#8e9ad4'};font-size:0.9rem;cursor:pointer;z-index:5;"><i class="fa${bookmarked ? 's' : 'r'} fa-bookmark"></i></span>
+                        <div class="card-logo"><img src="${logo}" alt="" loading="lazy" onerror="this.src='https://via.placeholder.com/80?text=📺'"></div>
+                        <div class="card-name">${ch.name || ''}</div>
+                        <div class="card-badge">
+                            ${hasHD ? '<span class="hd-badge">HD</span>' : ''}
+                            ${ch.category ? '<span class="cat-mini">'+ch.category.slice(0,12)+'</span>' : ''}
+                        </div>
+                    </div>`;
+            });
+            if (list.length === 0) html = '<div class="empty">📭 No channels found</div>';
+            grid.innerHTML = html;
+
+            // Bookmark toggle
+            document.querySelectorAll('.bookmark-icon').forEach(icon => {
+                icon.addEventListener('click', e => {
+                    e.stopPropagation();
+                    const id = icon.dataset.id;
+                    const idx = bookmarks.indexOf(id);
+                    if (idx > -1) bookmarks.splice(idx, 1);
+                    else bookmarks.push(id);
+                    localStorage.setItem('bongoverse_bm', JSON.stringify(bookmarks));
+                    filterAndRender();
+                });
+            });
+
+            // Card click -> open player with ID
+            document.querySelectorAll('.card').forEach(card => {
+                card.addEventListener('click', e => {
+                    if (e.target.closest('.bookmark-icon')) return;
+                    const id = card.dataset.id;
+                    window.open(`player.html?id=${encodeURIComponent(id)}`, '_blank');
+                });
+            });
+        }
+
+        // Search with debounce
+        if (search) {
+            let timer;
+            search.addEventListener('input', () => {
+                clearTimeout(timer);
+                timer = setTimeout(filterAndRender, 200);
+            });
+        }
+
+       
+    </script>
+</body>
+</html>

@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#07060d">
+    <title>Bongo Verse Premium Live Streaming Feed </title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Outfit:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #07060d;
+            --bg-elevated: #100c1c;
+            --card-bg: rgba(19, 15, 31, 0.66);
+            --card-border: rgba(255, 255, 255, 0.10);
+            --card-border-hover: rgba(255, 255, 255, 0.26);
+            --text: #f8f7ff;
+            --text-secondary: #d8d4ec;
+            --muted: #9f99bc;
+            --cyan: #2de1fc;
+            --violet: #a78bfa;
+            --pink: #f97db5;
+            --amber: #fcc258;
+            --emerald: #4ade80;
+            --glow-cyan: rgba(45, 225, 252, 0.35);
+            --glow-violet: rgba(167, 139, 250, 0.35);
+            --glow-pink: rgba(249, 125, 181, 0.35);
+            --glow-amber: rgba(252, 194, 88, 0.35);
+            --glow-emerald: rgba(74, 222, 128, 0.35);
+            --radius-2xl: 26px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html, body {
+            width: 100%;
+            min-height: 100dvh;
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+        }
+
+        /* Reduced-motion respected globally */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+                scroll-behavior: auto !important;
+            }
+        }
+
+        /* Static gradient mesh — no JS paint loop, no canvas, no per-frame cost.
+           This is the fix for the lag: the old build ran a requestAnimationFrame
+           starfield PLUS four blurred divs animating on independent keyframes
+           PLUS a mousemove listener repainting transforms every pointer event.
+           Three unbounded cost centers stacked on top of each other — that's
+           what a phone GPU chokes on. One static layer, GPU-composited, zero JS. */
+        .mesh {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background:
+                radial-gradient(ellipse 60% 50% at 15% 10%, rgba(167, 139, 250, 0.30), transparent 60%),
+                radial-gradient(ellipse 55% 45% at 85% 15%, rgba(45, 225, 252, 0.24), transparent 60%),
+                radial-gradient(ellipse 50% 45% at 35% 95%, rgba(249, 125, 181, 0.20), transparent 60%),
+                radial-gradient(ellipse 40% 35% at 75% 80%, rgba(252, 194, 88, 0.14), transparent 60%);
+            will-change: opacity;
+            animation: meshBreathe 16s ease-in-out infinite;
+        }
+        @keyframes meshBreathe {
+            0%, 100% { opacity: 0.85; }
+            50% { opacity: 1; }
+        }
+
+        .grain {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            opacity: 0.03;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+            background-size: 180px 180px;
+        }
+
+        .wrap {
+            position: relative;
+            z-index: 2;
+            max-width: 1080px;
+            margin: 0 auto;
+            padding: clamp(28px, 6vw, 56px) clamp(16px, 4vw, 28px) 64px;
+            text-align: center;
+        }
+
+        .brand-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.13);
+            border-radius: 100px;
+            padding: 6px 16px;
+            font-size: 0.68rem;
+            font-weight: 600;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 18px;
+        }
+        .brand-badge .dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--emerald);
+            box-shadow: 0 0 10px var(--glow-emerald);
+            animation: dotPulse 2.4s ease-in-out infinite;
+        }
+        @keyframes dotPulse {
+            0%, 100% { box-shadow: 0 0 6px var(--glow-emerald); }
+            50% { box-shadow: 0 0 16px var(--glow-emerald); }
+        }
+
+        h1 {
+            font-family: 'Outfit', sans-serif;
+            font-weight: 900;
+            font-size: clamp(2.2rem, 7vw, 3.4rem);
+            letter-spacing: -0.03em;
+            line-height: 1.03;
+        }
+        h1 .prem {
+            background: linear-gradient(135deg, #ffffff 0%, #d8d4ec 55%, #ffffff 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        h1 .x-mark {
+            background: linear-gradient(135deg, var(--cyan), var(--violet) 50%, var(--pink));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-size: 200% 200%;
+            animation: xShimmer 4s ease-in-out infinite;
+        }
+        @keyframes xShimmer {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+
+        .tagline {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: clamp(0.9rem, 2.2vw, 1.05rem);
+            font-weight: 500;
+            color: var(--text-secondary);
+            margin-top: 8px;
+            opacity: 0.92;
+        }
+        .tagline em {
+            font-style: normal;
+            color: var(--cyan);
+            font-weight: 600;
+        }
+
+        .sep {
+            width: 72px;
+            height: 3px;
+            border-radius: 100px;
+            background: linear-gradient(90deg, transparent, var(--violet), var(--cyan), transparent);
+            margin: 26px auto 32px;
+            opacity: 0.75;
+        }
+
+        /* Responsive grid — explicit breakpoints, not just auto-fit guessing.
+           Auto-fit with a single minmax floor is what produced the old build's
+           "3 columns on a 380px phone, cards squashed to 90px" problem.
+           Named breakpoints, tested against real viewport classes. */
+        .grid {
+            display: grid;
+            gap: 18px;
+            grid-template-columns: repeat(2, 1fr);
+        }
+        @media (min-width: 480px) {
+            .grid { grid-template-columns: repeat(3, 1fr); gap: 20px; }
+        }
+        @media (min-width: 760px) {
+            .grid { grid-template-columns: repeat(4, 1fr); gap: 22px; }
+        }
+        @media (min-width: 1000px) {
+            .grid { grid-template-columns: repeat(5, 1fr); gap: 24px; }
+        }
+
+        .card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            padding: clamp(20px, 4vw, 28px) 14px clamp(18px, 3vw, 22px);
+            border-radius: var(--radius-2xl);
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            text-decoration: none;
+            color: var(--text);
+            position: relative;
+            overflow: hidden;
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+            -webkit-tap-highlight-color: transparent;
+            /* Transform + opacity only — no box-shadow interpolation on the
+               hover transition, that's a compositor-unfriendly property that
+               forces paint on every frame of the animation. */
+            transition: transform 0.28s cubic-bezier(0.22, 0.61, 0.36, 1),
+                        border-color 0.28s ease,
+                        background 0.28s ease;
+            opacity: 0;
+            animation: cardIn 0.6s ease forwards;
+        }
+        @keyframes cardIn {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .card:nth-child(1) { animation-delay: 0.03s; }
+        .card:nth-child(2) { animation-delay: 0.09s; }
+        .card:nth-child(3) { animation-delay: 0.15s; }
+        .card:nth-child(4) { animation-delay: 0.21s; }
+        .card:nth-child(5) { animation-delay: 0.27s; }
+        .card:nth-child(6) { animation-delay: 0.33s; }
+
+        @media (hover: hover) {
+            .card:hover {
+                transform: translateY(-6px);
+                border-color: var(--card-border-hover);
+                background: rgba(26, 20, 40, 0.78);
+            }
+            .card:hover .accent-line { opacity: 1; width: 52%; }
+            .card:hover .logo-wrap { transform: scale(1.05); }
+        }
+        .card:active {
+            transform: translateY(-2px) scale(0.97);
+            transition: transform 0.12s ease;
+        }
+
+        .card .accent-line {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 38%;
+            height: 3px;
+            border-radius: 0 0 100px 100px;
+            opacity: 0;
+            transition: all 0.3s ease;
+        }
+        .accent-cyan { background: var(--cyan); box-shadow: 0 0 14px var(--glow-cyan); }
+        .accent-pink { background: var(--pink); box-shadow: 0 0 14px var(--glow-pink); }
+        .accent-violet { background: var(--violet); box-shadow: 0 0 14px var(--glow-violet); }
+        .accent-amber { background: var(--amber); box-shadow: 0 0 14px var(--glow-amber); }
+        .accent-emerald { background: var(--emerald); box-shadow: 0 0 14px var(--glow-emerald); }
+
+        .card .logo-wrap {
+            width: clamp(56px, 15vw, 84px);
+            height: clamp(56px, 15vw, 84px);
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.055);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 9px;
+            transition: transform 0.3s ease;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
+        }
+        .card .logo-wrap img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            border-radius: 14px;
+        }
+
+        .card .title {
+            font-family: 'Outfit', sans-serif;
+            font-weight: 700;
+            font-size: clamp(0.92rem, 2.6vw, 1.15rem);
+            letter-spacing: -0.01em;
+            line-height: 1.2;
+            color: #ffffff;
+        }
+        .card .sub {
+            font-size: clamp(0.6rem, 1.8vw, 0.68rem);
+            font-weight: 500;
+            color: var(--muted);
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+            opacity: 0.85;
+        }
+
+        .ww-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: linear-gradient(135deg, var(--emerald), #10b981);
+            color: #000;
+            font-size: 0.56rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            padding: 3px 8px;
+            border-radius: 100px;
+            text-transform: uppercase;
+        }
+
+        footer {
+            margin-top: 50px;
+            font-size: 0.76rem;
+            font-weight: 500;
+            color: var(--muted);
+            border-top: 1px solid rgba(255, 255, 255, 0.07);
+            padding-top: 20px;
+            letter-spacing: 0.02em;
+        }
+        footer b { color: var(--text); font-weight: 700; }
+        footer .footer-glow {
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--emerald);
+            margin: 0 6px;
+            box-shadow: 0 0 8px var(--glow-emerald);
+            vertical-align: middle;
+        }
+
+        /* Telegram float — thumb-reachable on mobile, doesn't cover content */
+        .tg-float {
+            position: fixed;
+            bottom: max(22px, env(safe-area-inset-bottom));
+            right: 22px;
+            z-index: 100;
+            background: linear-gradient(135deg, #2AABEE, #229ED9);
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            box-shadow: 0 8px 22px rgba(0, 160, 240, 0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+        @media (hover: hover) {
+            .tg-float:hover {
+                transform: scale(1.08);
+                box-shadow: 0 12px 28px rgba(0, 160, 240, 0.6);
+            }
+        }
+        .tg-float svg { width: 26px; height: 26px; fill: white; }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 200;
+            background: rgba(0, 0, 0, 0.65);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+        .modal-dialog {
+            background: rgba(22, 18, 36, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: var(--radius-2xl);
+            padding: 36px 28px;
+            max-width: 380px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6);
+            transform: translateY(16px);
+            transition: transform 0.3s cubic-bezier(0.22, 0.61, 0.36, 1);
+            position: relative;
+        }
+        .modal-overlay.active .modal-dialog { transform: translateY(0); }
+        .modal-close {
+            position: absolute;
+            top: 14px;
+            right: 16px;
+            background: rgba(255, 255, 255, 0.06);
+            border: none;
+            color: var(--muted);
+            font-size: 1.5rem;
+            cursor: pointer;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-logo {
+            width: 64px;
+            height: 64px;
+            background: linear-gradient(135deg, #2AABEE, #229ED9);
+            border-radius: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 18px;
+        }
+        .modal-logo svg { width: 36px; height: 36px; fill: white; }
+        .modal-title {
+            font-family: 'Outfit', sans-serif;
+            font-weight: 700;
+            font-size: 1.6rem;
+            margin-bottom: 10px;
+        }
+        .modal-desc {
+            color: var(--text-secondary);
+            font-size: 0.88rem;
+            margin-bottom: 24px;
+            line-height: 1.5;
+        }
+        .modal-join-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: linear-gradient(135deg, #2AABEE, #229ED9);
+            color: white;
+            font-weight: 700;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.96rem;
+            padding: 13px 26px;
+            border-radius: 100px;
+            text-decoration: none;
+            box-shadow: 0 8px 20px rgba(0, 160, 240, 0.45);
+        }
+        .modal-join-btn svg { width: 18px; height: 18px; fill: white; }
+    </style>
+</head>
+<body>
+    <div class="mesh" aria-hidden="true"></div>
+    <div class="grain" aria-hidden="true"></div>
+
+    <div class="wrap">
+        <div class="brand-badge"><span class="dot"></span>The Best  Premium Service Network on Telegram</div>
+        <h1><span class="prem">Bongo Verse </span> <span class="x-mark"> Premium </span></h1>
+        <p class="tagline">All your <em>entertainment</em>, one tap away</p>
+        <div class="sep"></div>
+
+        <div class="grid">
+            <a href="/jio 1" class="card">
+                <div class="accent-line accent-cyan"></div>
+                <div class="logo-wrap">
+                    <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ32BfOcij5y0NkYztgiMZ3AFXmBjXlAIYiuKm2U49BBLqpI4ZWuR92-LA&s=10" alt="Jio TV Plus" loading="lazy" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22100%22 height=%22100%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%232de1fc%22/%3E%3Cstop offset=%221%22 stop-color=%22%230895b8%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22100%22 height=%22100%22 fill=%22url(%23g)%22 rx=%2222%22/%3E%3Ctext x=%2250%25%22 y=%2255%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 fill=%22white%22 font-size=%2218%22 font-family=%22sans-serif%22 font-weight=%22700%22%3EJio%3C/text%3E%3C/svg%3E'">
+                </div>
+                <span class="title">Jio TV Plus</span>
+                <span class="sub">Live TV & Sports</span>
+            </a>
+
+            <!-- <a href="/zee5" class="card">
+                <div class="accent-line accent-pink"></div>
+                <div class="logo-wrap">
+                    <img src="https://m.media-amazon.com/images/I/51DI1Se1SQL._AC_UF894,1000_QL80_.jpg" alt="ZEE5 India" loading="lazy" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22100%22 height=%22100%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23f97db5%22/%3E%3Cstop offset=%221%22 stop-color=%22%23db2777%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22100%22 height=%22100%22 fill=%22url(%23g)%22 rx=%2222%22/%3E%3Ctext x=%2250%25%22 y=%2255%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 fill=%22white%22 font-size=%2216%22 font-family=%22sans-serif%22 font-weight=%22700%22%3EZEE5%3C/text%3E%3C/svg%3E'">
+                </div>
+                <span class="title">ZEE5 India</span>
+                <span class="sub">Shows · Movies · Originals</span>
+            </a> -->
+
+            <a href="/zee5 worldwide" class="card">
+                <div class="accent-line accent-emerald"></div>
+                <span class="ww-badge">🌍 Global</span>
+                <div class="logo-wrap">
+                    <img src="https://m.media-amazon.com/images/I/51DI1Se1SQL._AC_UF894,1000_QL80_.jpg" alt="ZEE5 Worldwide" loading="lazy" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22100%22 height=%22100%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%234ade80%22/%3E%3Cstop offset=%221%22 stop-color=%22%23059669%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22100%22 height=%22100%22 fill=%22url(%23g)%22 rx=%2222%22/%3E%3Ctext x=%2250%25%22 y=%2255%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 fill=%22white%22 font-size=%2214%22 font-family=%22sans-serif%22 font-weight=%22700%22%3EZEE5%3C/text%3E%3C/svg%3E'">
+                </div>
+                <span class="title">ZEE5 Worldwide</span>
+                <span class="sub">Global Content Hub</span>
+            </a>
+
+            <a href="/extra" class="card">
+            <div class="accent-line accent-amber"></div>
+            <div class="logo-wrap">
+                <img src="image.png" alt="Kids + Goldmines" loading="lazy" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22100%22 height=%22100%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23fcc258%22/%3E%3Cstop offset=%221%22 stop-color=%22%23f59e0b%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22100%22 height=%22100%22 fill=%22url(%23g)%22 rx=%2222%22/%3E%3Ctext x=%2250%25%22 y=%2255%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 fill=%22%231a1a2e%22 font-size=%2222%22%3E%E2%AD%90%3C/text%3E%3C/svg%3E'">
+            </div>
+            <span class="title">Kids+ Goldmines</span>
+            <span class="sub">24/7 Entertainment</span>
+        </a>
+            <!-- <a href="/sliv" class="card">
+                <div class="accent-line accent-violet"></div>
+                <div class="logo-wrap">
+                    <img src="https://i0.wp.com/www.themediaant.com/blog/wp-content/uploads/2022/11/Screenshot-2022-11-28-170753.png?fit=740%2C491&ssl=1" alt="SonyLIV" loading="lazy" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22100%22 height=%22100%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23a78bfa%22/%3E%3Cstop offset=%221%22 stop-color=%22%236d28d9%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22100%22 height=%22100%22 fill=%22url(%23g)%22 rx=%2222%22/%3E%3Ctext x=%2250%25%22 y=%2255%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 fill=%22white%22 font-size=%2214%22 font-family=%22sans-serif%22 font-weight=%22700%22%3ESonyLIV%3C/text%3E%3C/svg%3E'">
+                </div>
+                <span class="title">SonyLIV</span>
+                <span class="sub">Live Sports & Shows</span>
+            </a> -->
+
+            <!-- <a href="/movies" class="card">
+                <div class="accent-line accent-amber"></div>
+                <div class="logo-wrap">
+                    <img src="https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=800&q=80" alt="Movies" loading="lazy" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22100%22 height=%22100%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23fcc258%22/%3E%3Cstop offset=%221%22 stop-color=%22%23f59e0b%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22100%22 height=%22100%22 fill=%22url(%23g)%22 rx=%2222%22/%3E%3Ctext x=%2250%25%22 y=%2255%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 fill=%22%231a1a2e%22 font-size=%2226%22%3E%F0%9F%8E%AC%3C/text%3E%3C/svg%3E'">
+                </div>
+                <span class="title">Movies</span>
+                <span class="sub">Blockbusters & Classics</span>
+            </a> -->
+
+            <!-- New FF Details Checker card -->
+            <!-- <a href="/ffdetails" class="card">
+                <div class="accent-line accent-cyan"></div>
+                <div class="logo-wrap">
+                    <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRj3QUMi6hHG2Xy7g_nvrdYH0hqKRv4p5vNmO5YnuLG1PYPnSCEUEtknuUmfgs9910rFEY3sTBlbYBx2lA93Zg5DvFqPiZ3pvmB95vg-Q&s=10" alt="FF Details Checker" loading="lazy" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22100%22 height=%22100%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%232de1fc%22/%3E%3Cstop offset=%221%22 stop-color=%22%230895b8%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22100%22 height=%22100%22 fill=%22url(%23g)%22 rx=%2222%22/%3E%3Ctext x=%2250%25%22 y=%2255%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 fill=%22white%22 font-size=%2218%22 font-family=%22sans-serif%22 font-weight=%22700%22%3EFF%3C/text%3E%3C/svg%3E'">
+                </div>
+                <span class="title">FF Details Checker</span>
+                <span class="sub">Free Fire Stats</span>
+            </a> -->
+        </div>
+
+        <footer>© 2026 <b>Premium Plug X</b><span class="footer-glow"></span>Tap any logo to start streaming</footer>
+    </div>
+
+    <!-- <a href="https://t.me/sbfnetworkfree" target="_blank" rel="noopener noreferrer" class="tg-float" aria-label="Join Telegram">
+        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69.01-.03.01-.14-.07-.2-.08-.06-.19-.04-.27-.02-.12.02-1.96 1.25-5.54 3.66-.52.36-1 .53-1.42.52-.47-.01-1.37-.26-2.03-.48-.82-.27-1.47-.42-1.41-.88.03-.24.36-.49 1.02-.74 3.98-1.73 6.64-2.87 7.98-3.42 3.79-1.58 4.58-1.85 5.09-1.86.11 0 .37.03.54.17.14.12.18.28.2.45-.01.06.01.24 0 .38z"/></svg>
+    </a> -->
+
+    <div class="modal-overlay" id="telegramModal">
+        <div class="modal-dialog">
+            <button class="modal-close" id="closeModal" aria-label="Close">&times;</button>
+            <div class="modal-logo">
+                <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69.01-.03.01-.14-.07-.2-.08-.06-.19-.04-.27-.02-.12.02-1.96 1.25-5.54 3.66-.52.36-1 .53-1.42.52-.47-.01-1.37-.26-2.03-.48-.82-.27-1.47-.42-1.41-.88.03-.24.36-.49 1.02-.74 3.98-1.73 6.64-2.87 7.98-3.42 3.79-1.58 4.58-1.85 5.09-1.86.11 0 .37.03.54.17.14.12.18.28.2.45-.01.06.01.24 0 .38z"/></svg>
+            </div>
+            <div class="modal-title">Join Bongo Verse Premium </div>
+            <div class="modal-desc"> These Streaming Services are designed specially for the members of bongo Verse Premium Channel. To Get acess message now :</div>
+            <a href="https://telegram.me/anno3029/share/url?text=Hii,%20I%20Want%20To%20Join%20Premium%20Channel" target="_blank" rel="noopener noreferrer" class="modal-join-btn">
+                <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69.01-.03.01-.14-.07-.2-.08-.06-.19-.04-.27-.02-.12.02-1.96 1.25-5.54 3.66-.52.36-1 .53-1.42.52-.47-.01-1.37-.26-2.03-.48-.82-.27-1.47-.42-1.41-.88.03-.24.36-.49 1.02-.74 3.98-1.73 6.64-2.87 7.98-3.42 3.79-1.58 4.58-1.85 5.09-1.86.11 0 .37.03.54.17.14.12.18.28.2.45-.01.06.01.24 0 .38z"/></svg>
+                Get Access
+            </a>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            var overlay = document.getElementById('telegramModal');
+            var closeBtn = document.getElementById('closeModal');
+
+            function openModal() { overlay.classList.add('active'); }
+            function closeModal() {
+                overlay.classList.remove('active');
+                try { sessionStorage.setItem('ppx_tg_seen', '1'); } catch (e) {}
+            }
+
+            var seen = false;
+            try { seen = sessionStorage.getItem('ppx_tg_seen') === '1'; } catch (e) {}
+            if (!seen) setTimeout(openModal, 2200);
+
+            closeBtn.addEventListener('click', closeModal);
+            overlay.addEventListener('click', function (e) { if (e.target === overlay) closeModal(); });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && overlay.classList.contains('active')) closeModal();
+            });
+            var joinBtn = document.querySelector('.modal-join-btn');
+            if (joinBtn) joinBtn.addEventListener('click', function () { setTimeout(closeModal, 100); });
+        })();
+    </script>
+</body>
+</html>
